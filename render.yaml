@@ -1,0 +1,32 @@
+# render.yaml — Infrastructure-as-Code for Render
+# Docs: https://docs.render.com/infrastructure-as-code
+#
+# Usage: Connect this repo on Render and it auto-discovers this file,
+# OR go to Dashboard → Blueprints → New Blueprint Instance.
+
+services:
+  - type: web
+    name: expense-tracker-api
+    runtime: docker
+    region: singapore
+    plan: free
+    rootDir: Backend/expence-tracker/expence-tracker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/auth/me
+    envVars:
+      - key: DB_URL
+        sync: false          # Set manually in Render dashboard
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRATION_MS
+        value: "86400000"
+      - key: CORS_ORIGINS
+        sync: false          # Set to your Vercel URL
+      - key: SPRING_PROFILES_ACTIVE
+        value: default
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xmx256m"

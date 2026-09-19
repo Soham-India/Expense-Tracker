@@ -113,11 +113,31 @@ Error responses use a consistent envelope: `{status, message, timestamp, fieldEr
 - 71 unit tests (algorithms, guards, money math, tie-breaks, zero-safety)
 - Every domain exercised end-to-end against a real PostgreSQL 18 instance (auth flows, budget math incl. over-budget, transfer shape rules, split/settlement lifecycle, all six report engines numerically verified)
 
+## Deployment
+
+The app deploys on a **free-tier** stack:
+
+| Layer | Service | Notes |
+|---|---|---|
+| 🗄️ Database | [Neon](https://neon.tech) PostgreSQL | 0.5 GB free storage |
+| ⚙️ Backend | [Render](https://render.com) (Docker) | Dockerfile in `Backend/expence-tracker/expence-tracker/` |
+| 🌐 Frontend | [Vercel](https://vercel.com) | Root directory: `frontend/` |
+
+**Quick start:**
+
+1. Create a Neon project → copy `DB_URL`, `DB_USER`, `DB_PASSWORD`.
+2. On Render, create a Web Service from this repo (use the `render.yaml` Blueprint, or set Root Directory to `Backend/expence-tracker/expence-tracker` and pick Docker). Add env vars: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `CORS_ORIGINS`.
+3. On Vercel, import this repo with Root Directory `frontend`. Add env var `API_ORIGIN` = your Render URL.
+4. Update Render's `CORS_ORIGINS` to your Vercel URL.
+
+See `render.yaml` at the repo root for the full Render Blueprint spec.
+
 ## Roadmap
 
 - [x] Schema, auth, categories, Ideal, Actual, Splits, Reports, Dashboard, Comparison, Recurring
-- [ ] Next.js frontend (planned)
-- [ ] Docker packaging & deployment (Vercel / Render / managed PostgreSQL)
+- [x] Next.js frontend
+- [x] Docker packaging & deployment (Vercel / Render / managed PostgreSQL)
+- [ ] CI/CD pipeline (GitHub Actions)
 
 ## Security
 

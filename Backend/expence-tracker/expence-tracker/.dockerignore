@@ -1,0 +1,23 @@
+# Build artifacts
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local config (secrets)
+src/main/resources/application-local.properties
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# Docs
+HELP.md
+README.md
