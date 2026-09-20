@@ -1,0 +1,93 @@
+/* ==========================================================================
+   Ember — warm sunset terracotta and amber, cozy and inviting
+   Usage: set data-theme="ember" on <html>, <body> or any container.
+   Mode:  follows OS preference by default; force with data-mode="light"
+          or data-mode="dark" on the themed element (or .dark class on it
+          or any ancestor).
+   ========================================================================== */
+
+/* (typography block removed — using app defaults) */
+
+/* --------------------------------------------------------------------------
+   Light mode
+   -------------------------------------------------------------------------- */
+[data-theme="ember"] {
+  color-scheme: light;
+
+  --bg: #faf6f1;
+  --surface: #f3ebe2;
+  --surface-raised: #fffdf9;
+  --border: #e6dbce;
+  --text: #33261e;
+  --text-muted: #7a6a5d;
+  --ring: #c05f3c;
+
+  --primary: #b15837;
+  --primary-hover: #9c4d30;
+  --primary-subtle: #f6e0d7;
+
+  --secondary: #986724;
+  --secondary-hover: #865b20;
+  --secondary-subtle: #f4e7d0;
+
+  --accent: #b15462;
+  --accent-hover: #9c4a56;
+  --accent-subtle: #f5dde1;
+
+  --success: #4f7339;
+  --success-subtle: #e4ecd9;
+  --warning: #88651c;
+  --warning-subtle: #f5ebd1;
+  --error: #b43c2d;
+  --error-subtle: #f8ddd8;
+  --info: #456d82;
+  --info-subtle: #dde9ee;
+
+  --shadow-sm: 0 1px 2px rgba(51, 38, 30, 0.08);
+  --shadow-md: 0 4px 14px rgba(51, 38, 30, 0.10);
+  --shadow-lg: 0 14px 36px rgba(51, 38, 30, 0.16);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — explicit override via attribute or class
+   -------------------------------------------------------------------------- */
+[data-theme="ember"].dark {
+  color-scheme: dark;
+
+  --bg: #201a17;
+  --surface: #2c2420;
+  --surface-raised: #382d27;
+  --border: #46382f;
+  --text: #f4ede6;
+  --text-muted: #bfa99a;
+  --ring: #e07856;
+
+  --primary: #e07856;
+  --primary-hover: #e88f71;
+  --primary-subtle: #43291f;
+
+  --secondary: #dfa14b;
+  --secondary-hover: #e6b267;
+  --secondary-subtle: #40331c;
+
+  --accent: #d4707e;
+  --accent-hover: #dd8894;
+  --accent-subtle: #41262b;
+
+  --success: #93b571;
+  --success-subtle: #333d24;
+  --warning: #e3b04b;
+  --warning-subtle: #42341a;
+  --error: #e37165;
+  --error-subtle: #47211e;
+  --info: #74a3ba;
+  --info-subtle: #22353e;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.52);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — automatic fallback to OS preference
+   -------------------------------------------------------------------------- */

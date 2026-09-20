@@ -1,0 +1,93 @@
+/* ==========================================================================
+   Coffee — warm café neutrals: cream, caramel and espresso brown
+   Usage: set data-theme="coffee" on <html>, <body> or any container.
+   Mode:  follows OS preference by default; force with data-mode="light"
+          or data-mode="dark" on the themed element (or .dark class on it
+          or any ancestor).
+   ========================================================================== */
+
+/* (typography block removed — using app defaults) */
+
+/* --------------------------------------------------------------------------
+   Light mode
+   -------------------------------------------------------------------------- */
+[data-theme="coffee"] {
+  color-scheme: light;
+
+  --bg: #faf6f0;
+  --surface: #f1e9dd;
+  --surface-raised: #fffdf8;
+  --border: #e4d8c6;
+  --text: #2b2118;
+  --text-muted: #7d6b58;
+  --ring: #8b5e34;
+
+  --primary: #8b5e34;
+  --primary-hover: #754d29;
+  --primary-subtle: #efe2d2;
+
+  --secondary: #926a2f;
+  --secondary-hover: #805d29;
+  --secondary-subtle: #f3e7cf;
+
+  --accent: #95674f;
+  --accent-hover: #835b46;
+  --accent-subtle: #f2e2d8;
+
+  --success: #457353;
+  --success-subtle: #e3ecdc;
+  --warning: #85641f;
+  --warning-subtle: #f2e9cf;
+  --error: #a84637;
+  --error-subtle: #f4ded8;
+  --info: #486b8a;
+  --info-subtle: #dfe8ef;
+
+  --shadow-sm: 0 1px 2px rgba(43, 33, 24, 0.08);
+  --shadow-md: 0 4px 14px rgba(43, 33, 24, 0.10);
+  --shadow-lg: 0 14px 36px rgba(43, 33, 24, 0.16);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — explicit override via attribute or class
+   -------------------------------------------------------------------------- */
+[data-theme="coffee"].dark {
+  color-scheme: dark;
+
+  --bg: #1a1410;
+  --surface: #241b15;
+  --surface-raised: #2f241c;
+  --border: #3d3025;
+  --text: #f0e8dc;
+  --text-muted: #b3a28d;
+  --ring: #c89b6a;
+
+  --primary: #c89b6a;
+  --primary-hover: #d8ae7e;
+  --primary-subtle: #33261a;
+
+  --secondary: #d9a94e;
+  --secondary-hover: #e2ba6c;
+  --secondary-subtle: #332814;
+
+  --accent: #d9b8a0;
+  --accent-hover: #e3c9b5;
+  --accent-subtle: #332621;
+
+  --success: #7fb892;
+  --success-subtle: #1e2f24;
+  --warning: #d9b25e;
+  --warning-subtle: #332a14;
+  --error: #d97a66;
+  --error-subtle: #381812;
+  --info: #7fa3c4;
+  --info-subtle: #1a2833;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.52);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — automatic fallback to OS preference
+   -------------------------------------------------------------------------- */

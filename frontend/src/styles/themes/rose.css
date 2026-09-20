@@ -1,0 +1,93 @@
+/* ==========================================================================
+   Rose — soft rose, lavender and peach pastels, gentle and friendly
+   Usage: set data-theme="rose" on <html>, <body> or any container.
+   Mode:  follows OS preference by default; force with data-mode="light"
+          or data-mode="dark" on the themed element (or .dark class on it
+          or any ancestor).
+   ========================================================================== */
+
+/* (typography block removed — using app defaults) */
+
+/* --------------------------------------------------------------------------
+   Light mode
+   -------------------------------------------------------------------------- */
+[data-theme="rose"] {
+  color-scheme: light;
+
+  --bg: #fdf5f7;
+  --surface: #f9e8ee;
+  --surface-raised: #ffffff;
+  --border: #f0d5de;
+  --text: #4a2c38;
+  --text-muted: #8b6875;
+  --ring: #d4628a;
+
+  --primary: #b15274;
+  --primary-hover: #9c4866;
+  --primary-subtle: #fadbe6;
+
+  --secondary: #836699;
+  --secondary-hover: #735a87;
+  --secondary-subtle: #f0e5f7;
+
+  --accent: #9d6354;
+  --accent-hover: #8a574a;
+  --accent-subtle: #fce8e2;
+
+  --success: #427658;
+  --success-subtle: #e2f0e7;
+  --warning: #8e6533;
+  --warning-subtle: #f9eeda;
+  --error: #a64a58;
+  --error-subtle: #fae0e4;
+  --info: #556c90;
+  --info-subtle: #e5edf8;
+
+  --shadow-sm: 0 1px 2px rgba(74, 44, 56, 0.07);
+  --shadow-md: 0 4px 14px rgba(74, 44, 56, 0.09);
+  --shadow-lg: 0 14px 36px rgba(74, 44, 56, 0.15);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — explicit override via attribute or class
+   -------------------------------------------------------------------------- */
+[data-theme="rose"].dark {
+  color-scheme: dark;
+
+  --bg: #241a20;
+  --surface: #2e222b;
+  --surface-raised: #3a2b36;
+  --border: #483744;
+  --text: #f7ecf1;
+  --text-muted: #c0a3b0;
+  --ring: #ef9ab8;
+
+  --primary: #ef9ab8;
+  --primary-hover: #f3afc9;
+  --primary-subtle: #3c2530;
+
+  --secondary: #b995d4;
+  --secondary-hover: #c8abdf;
+  --secondary-subtle: #2e2440;
+
+  --accent: #f0aa94;
+  --accent-hover: #f4bfae;
+  --accent-subtle: #3c2620;
+
+  --success: #85c9a2;
+  --success-subtle: #1d3326;
+  --warning: #e5b878;
+  --warning-subtle: #362a16;
+  --error: #e58a99;
+  --error-subtle: #381c22;
+  --info: #a3c0e5;
+  --info-subtle: #1e2a3a;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.52);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — automatic fallback to OS preference
+   -------------------------------------------------------------------------- */

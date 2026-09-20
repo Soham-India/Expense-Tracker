@@ -14,20 +14,27 @@ export type Theme = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
 const STORAGE_KEY = "expense-tracker:theme";
+const COLOR_THEME_KEY = "expense-tracker:color-theme";
 
 /**
  * Blocking script for the root layout <head>. Applies the stored (or system)
  * theme class before first paint so there is no flash of the wrong theme.
- * Must stay in sync with STORAGE_KEY and the resolution logic below.
+ * Also applies the stored color theme attribute.
+ * Must stay in sync with STORAGE_KEY, COLOR_THEME_KEY and the resolution logic below.
  */
 export const themeInitScript = `(function(){try{var t=localStorage.getItem(${JSON.stringify(
   STORAGE_KEY,
-)})||"system";var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var c=document.documentElement.classList;d?c.add("dark"):c.remove("dark");}catch(e){}})();`;
+)})||"system";var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var c=document.documentElement.classList;d?c.add("dark"):c.remove("dark");var ct=localStorage.getItem(${JSON.stringify(
+  COLOR_THEME_KEY,
+)});if(ct){document.documentElement.setAttribute("data-theme",ct)}else{document.documentElement.removeAttribute("data-theme")}}catch(e){}})();`;
 
 interface ThemeContextValue {
   theme: Theme;
   resolvedTheme: ResolvedTheme;
   setTheme: (theme: Theme) => void;
+  /** The active color theme id, or null for the default (slate) palette. */
+  colorTheme: string | null;
+  setColorTheme: (id: string | null) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -93,6 +100,47 @@ const getSystemDark = () =>
 
 const getSystemDarkServer = () => false;
 
+// ---------------------------------------------------------------------------
+// External store: the persisted color theme choice.
+// ---------------------------------------------------------------------------
+
+let cachedColorTheme: string | null | undefined = undefined; // undefined = not yet read
+const colorListeners = new Set<() => void>();
+
+function readColorTheme(): string | null {
+  try {
+    return localStorage.getItem(COLOR_THEME_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+function notifyColor() {
+  cachedColorTheme = undefined;
+  colorListeners.forEach((l) => l());
+}
+
+function colorSubscribe(cb: () => void): () => void {
+  colorListeners.add(cb);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === COLOR_THEME_KEY) notifyColor();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    colorListeners.delete(cb);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getColorSnapshot(): string | null {
+  if (cachedColorTheme === undefined) cachedColorTheme = readColorTheme();
+  return cachedColorTheme;
+}
+
+function getColorServerSnapshot(): string | null {
+  return null;
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const theme = useSyncExternalStore(
     subscribe,
@@ -104,6 +152,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     getSystemDark,
     getSystemDarkServer,
   );
+  const colorTheme = useSyncExternalStore(
+    colorSubscribe,
+    getColorSnapshot,
+    getColorServerSnapshot,
+  );
+
   const resolvedTheme: ResolvedTheme =
     theme === "system" ? (systemDark ? "dark" : "light") : theme;
 
@@ -111,6 +165,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.classList.toggle("dark", resolvedTheme === "dark");
   }, [resolvedTheme]);
+
+  // Sync color theme to <html> data-theme attribute.
+  useEffect(() => {
+    if (colorTheme) {
+      document.documentElement.setAttribute("data-theme", colorTheme);
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+  }, [colorTheme]);
 
   const setTheme = useCallback((next: Theme) => {
     cachedTheme = next;
@@ -122,9 +185,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     listeners.forEach((l) => l());
   }, []);
 
+  const setColorTheme = useCallback((id: string | null) => {
+    cachedColorTheme = id;
+    try {
+      if (id) {
+        localStorage.setItem(COLOR_THEME_KEY, id);
+      } else {
+        localStorage.removeItem(COLOR_THEME_KEY);
+      }
+    } catch {
+      // ignore persistence failures
+    }
+    colorListeners.forEach((l) => l());
+  }, []);
+
   const value = useMemo(
-    () => ({ theme, resolvedTheme, setTheme }),
-    [theme, resolvedTheme, setTheme],
+    () => ({ theme, resolvedTheme, setTheme, colorTheme, setColorTheme }),
+    [theme, resolvedTheme, setTheme, colorTheme, setColorTheme],
   );
 
   return (

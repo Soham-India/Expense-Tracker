@@ -1,0 +1,93 @@
+/* ==========================================================================
+   Ocean — airy teals and cyans, fresh and modern
+   Usage: set data-theme="ocean" on <html>, <body> or any container.
+   Mode:  follows OS preference by default; force with data-mode="light"
+          or data-mode="dark" on the themed element (or .dark class on it
+          or any ancestor).
+   ========================================================================== */
+
+/* (typography block removed — using app defaults) */
+
+/* --------------------------------------------------------------------------
+   Light mode
+   -------------------------------------------------------------------------- */
+[data-theme="ocean"] {
+  color-scheme: light;
+
+  --bg: #f2f9fb;
+  --surface: #e4f1f5;
+  --surface-raised: #ffffff;
+  --border: #cfe3ea;
+  --text: #12303b;
+  --text-muted: #56737e;
+  --ring: #0e7490;
+
+  --primary: #0e7490;
+  --primary-hover: #0a5d73;
+  --primary-subtle: #d5edf3;
+
+  --secondary: #2563a8;
+  --secondary-hover: #1f548f;
+  --secondary-subtle: #dbe8f6;
+
+  --accent: #077d93;
+  --accent-hover: #066e81;
+  --accent-subtle: #d4f1f5;
+
+  --success: #267753;
+  --success-subtle: #daeee3;
+  --warning: #88641d;
+  --warning-subtle: #f4ead0;
+  --error: #ae4141;
+  --error-subtle: #f8dddd;
+  --info: #2563a8;
+  --info-subtle: #dbe8f6;
+
+  --shadow-sm: 0 1px 2px rgba(18, 48, 59, 0.07);
+  --shadow-md: 0 4px 14px rgba(18, 48, 59, 0.09);
+  --shadow-lg: 0 14px 36px rgba(18, 48, 59, 0.15);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — explicit override via attribute or class
+   -------------------------------------------------------------------------- */
+[data-theme="ocean"].dark {
+  color-scheme: dark;
+
+  --bg: #0b1d26;
+  --surface: #10242f;
+  --surface-raised: #16303f;
+  --border: #204456;
+  --text: #dff3f9;
+  --text-muted: #93b7c4;
+  --ring: #22b8d4;
+
+  --primary: #22b8d4;
+  --primary-hover: #4ac9e0;
+  --primary-subtle: #123a44;
+
+  --secondary: #4a9be0;
+  --secondary-hover: #66ace6;
+  --secondary-subtle: #14304a;
+
+  --accent: #67e8f9;
+  --accent-hover: #86edfa;
+  --accent-subtle: #0e4049;
+
+  --success: #52c98d;
+  --success-subtle: #14402c;
+  --warning: #e0b352;
+  --warning-subtle: #42351a;
+  --error: #ef7070;
+  --error-subtle: #462222;
+  --info: #4a9be0;
+  --info-subtle: #14304a;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.52);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — automatic fallback to OS preference
+   -------------------------------------------------------------------------- */

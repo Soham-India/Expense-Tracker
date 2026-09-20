@@ -1,0 +1,93 @@
+/* ==========================================================================
+   Forest — deep pine greens, sage and earthy ochre, grounded and organic
+   Usage: set data-theme="forest" on <html>, <body> or any container.
+   Mode:  follows OS preference by default; force with data-mode="light"
+          or data-mode="dark" on the themed element (or .dark class on it
+          or any ancestor).
+   ========================================================================== */
+
+/* (typography block removed — using app defaults) */
+
+/* --------------------------------------------------------------------------
+   Light mode
+   -------------------------------------------------------------------------- */
+[data-theme="forest"] {
+  color-scheme: light;
+
+  --bg: #f4f7f1;
+  --surface: #e9efe4;
+  --surface-raised: #fdfefb;
+  --border: #d6e0cc;
+  --text: #1f2b1f;
+  --text-muted: #5c6d57;
+  --ring: #35753f;
+
+  --primary: #35753f;
+  --primary-hover: #2b6034;
+  --primary-subtle: #dde9db;
+
+  --secondary: #607855;
+  --secondary-hover: #546a4b;
+  --secondary-subtle: #e2ead9;
+
+  --accent: #8f6b28;
+  --accent-hover: #7e5e23;
+  --accent-subtle: #f0e6cf;
+
+  --success: #357440;
+  --success-subtle: #dcead9;
+  --warning: #83641f;
+  --warning-subtle: #f2e8cd;
+  --error: #aa4339;
+  --error-subtle: #f5dcd8;
+  --info: #45698a;
+  --info-subtle: #dbe6ee;
+
+  --shadow-sm: 0 1px 2px rgba(31, 43, 31, 0.08);
+  --shadow-md: 0 4px 14px rgba(31, 43, 31, 0.10);
+  --shadow-lg: 0 14px 36px rgba(31, 43, 31, 0.16);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — explicit override via attribute or class
+   -------------------------------------------------------------------------- */
+[data-theme="forest"].dark {
+  color-scheme: dark;
+
+  --bg: #131a14;
+  --surface: #1d291e;
+  --surface-raised: #263527;
+  --border: #33452f;
+  --text: #e8efe6;
+  --text-muted: #a8b89f;
+  --ring: #6fbf73;
+
+  --primary: #6fbf73;
+  --primary-hover: #85cb88;
+  --primary-subtle: #233a26;
+
+  --secondary: #93ac82;
+  --secondary-hover: #a5bc95;
+  --secondary-subtle: #2b3826;
+
+  --accent: #c99f4e;
+  --accent-hover: #d4b068;
+  --accent-subtle: #3b3018;
+
+  --success: #7fc98a;
+  --success-subtle: #24402a;
+  --warning: #ddb04e;
+  --warning-subtle: #40351a;
+  --error: #db7769;
+  --error-subtle: #442420;
+  --info: #7ba3c4;
+  --info-subtle: #22323f;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.52);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — automatic fallback to OS preference
+   -------------------------------------------------------------------------- */

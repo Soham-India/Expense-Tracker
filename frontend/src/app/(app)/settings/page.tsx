@@ -4,6 +4,7 @@ import { SettingsIcon } from "@/components/icons";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { CategoriesManager } from "@/features/settings/CategoriesManager";
 import { RecurringManager } from "@/features/settings/RecurringManager";
+import { ThemePicker } from "@/features/settings/ThemePicker";
 
 export default function SettingsPage() {
   return (
@@ -14,9 +15,11 @@ export default function SettingsPage() {
         icon={<SettingsIcon />}
       />
       <div className="space-y-8">
+        <ThemePicker />
         <CategoriesManager />
         <RecurringManager />
       </div>
     </>
   );
 }
+

@@ -145,10 +145,10 @@ export function BottomNav() {
         <div className="mx-auto grid max-w-md grid-cols-5 items-end px-2">
           <BottomLink item={home} />
           <BottomLink item={ideal} />
-          <div className="relative flex justify-center">
+          <div className="flex justify-center">
             <button
               onClick={() => setQuickOpen(true)}
-              className="absolute -top-6 flex size-14 items-center justify-center rounded-full bg-slate-900 text-white shadow-lg ring-4 ring-white transition-transform active:scale-95 cursor-pointer dark:ring-slate-900"
+              className="-mt-7 flex size-14 items-center justify-center rounded-full bg-slate-900 text-white shadow-lg ring-4 ring-white transition-transform active:scale-95 cursor-pointer dark:bg-slate-100 dark:text-slate-900 dark:ring-slate-900"
               aria-label="Quick add"
             >
               <PlusIcon className="size-6" />

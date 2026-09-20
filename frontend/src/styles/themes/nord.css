@@ -1,0 +1,93 @@
+/* ==========================================================================
+   Nord — cool arctic blues and grays, calm and professional
+   Usage: set data-theme="nord" on <html>, <body> or any container.
+   Mode:  follows OS preference by default; force with data-mode="light"
+          or data-mode="dark" on the themed element (or .dark class on it
+          or any ancestor).
+   ========================================================================== */
+
+/* (typography block removed — using app defaults) */
+
+/* --------------------------------------------------------------------------
+   Light mode
+   -------------------------------------------------------------------------- */
+[data-theme="nord"] {
+  color-scheme: light;
+
+  --bg: #eceff4;
+  --surface: #e5e9f0;
+  --surface-raised: #ffffff;
+  --border: #d8dee9;
+  --text: #2e3440;
+  --text-muted: #5c6773;
+  --ring: #5e81ac;
+
+  --primary: #516f93;
+  --primary-hover: #476281;
+  --primary-subtle: #dbe4ee;
+
+  --secondary: #596f86;
+  --secondary-hover: #4e6276;
+  --secondary-subtle: #dce6ef;
+
+  --accent: #28768a;
+  --accent-hover: #236879;
+  --accent-subtle: #d7ecf1;
+
+  --success: #3f7248;
+  --success-subtle: #dde9dc;
+  --warning: #7d651f;
+  --warning-subtle: #efe7cd;
+  --error: #a4434c;
+  --error-subtle: #eedadd;
+  --info: #44688e;
+  --info-subtle: #dbe5ee;
+
+  --shadow-sm: 0 1px 2px rgba(46, 52, 64, 0.08);
+  --shadow-md: 0 4px 12px rgba(46, 52, 64, 0.10);
+  --shadow-lg: 0 12px 32px rgba(46, 52, 64, 0.16);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — explicit override via attribute or class
+   -------------------------------------------------------------------------- */
+[data-theme="nord"].dark {
+  color-scheme: dark;
+
+  --bg: #2e3440;
+  --surface: #3b4252;
+  --surface-raised: #434c5e;
+  --border: #465062;
+  --text: #eceff4;
+  --text-muted: #b0bac9;
+  --ring: #88c0d0;
+
+  --primary: #88c0d0;
+  --primary-hover: #a3cede;
+  --primary-subtle: #3b4b5e;
+
+  --secondary: #596f86;
+  --secondary-hover: #93afcb;
+  --secondary-subtle: #39485c;
+
+  --accent: #8fbcbb;
+  --accent-hover: #a3cccc;
+  --accent-subtle: #35494c;
+
+  --success: #a3be8c;
+  --success-subtle: #3b4634;
+  --warning: #ebcb8b;
+  --warning-subtle: #4a4430;
+  --error: #d29096;
+  --error-subtle: #4b3237;
+  --info: #9bb5ce;
+  --info-subtle: #37465a;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.38);
+  --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.50);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — automatic fallback to OS preference
+   -------------------------------------------------------------------------- */

@@ -1,0 +1,48 @@
+/* ==========================================================================
+   Terminal — phosphor-green on black, retro CRT hacker aesthetic
+   Usage: set data-theme="terminal" on <html>, <body> or any container.
+   Mode:  dark-only — this theme intentionally ignores light/dark toggles.
+   ========================================================================== */
+
+/* (typography block removed — using app defaults) */
+
+/* --------------------------------------------------------------------------
+   Dark-only palette
+   -------------------------------------------------------------------------- */
+[data-theme="terminal"] {
+  color-scheme: dark;
+
+  --bg: #050805;
+  --surface: #0a120a;
+  --surface-raised: #142114;
+  --border: #1e3317;
+  --text: #00ff41;
+  --text-muted: #4a9e5c;
+  --ring: #00ff41;
+
+  --primary: #00ff41;
+  --primary-hover: #66ff8f;
+  --primary-subtle: #0a2912;
+
+  --secondary: #ffb000;
+  --secondary-hover: #ffc633;
+  --secondary-subtle: #2e2200;
+
+  --accent: #7dffce;
+  --accent-hover: #a5ffdf;
+  --accent-subtle: #0a2920;
+
+  --success: #00ff41;
+  --success-subtle: #0a2912;
+  --warning: #ffb000;
+  --warning-subtle: #2e2200;
+  --error: #ff3b3b;
+  --error-subtle: #330d0d;
+  --info: #33ccff;
+  --info-subtle: #062330;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.60);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.65);
+  --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.75);
+  --shadow-glow: 0 0 20px rgba(0, 255, 65, 0.35);
+}

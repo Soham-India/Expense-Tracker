@@ -70,3 +70,85 @@
   --color-splits-800: #92400e;
   --color-splits-900: #78350f;
 }
+
+/* ==========================================================================
+   Color Theme System — Soham-India/design-assets integration.
+   Each theme CSS file defines semantic variables (--bg, --surface, --text, etc.)
+   under [data-theme="X"] selectors. The mapping below projects those onto
+   Tailwind's slate scale so every existing slate-* utility just works.
+   ========================================================================== */
+
+/* Import all 17 theme variable definitions */
+@import "../styles/themes/nord.css";
+@import "../styles/themes/dracula.css";
+@import "../styles/themes/ember.css";
+@import "../styles/themes/forest.css";
+@import "../styles/themes/ocean.css";
+@import "../styles/themes/mono.css";
+@import "../styles/themes/cyberpunk.css";
+@import "../styles/themes/coffee.css";
+@import "../styles/themes/high-contrast.css";
+@import "../styles/themes/terminal.css";
+@import "../styles/themes/rose.css";
+@import "../styles/themes/dusk.css";
+@import "../styles/themes/sakura.css";
+@import "../styles/themes/desert.css";
+@import "../styles/themes/aurora.css";
+@import "../styles/themes/matcha.css";
+@import "../styles/themes/slate.css";
+
+/* --------------------------------------------------------------------------
+   Light-mode mapping: semantic theme vars → Tailwind slate scale.
+   Each theme's [data-theme="X"] block sets --bg, --surface, --border, etc.
+   for its light mode. We project those onto slate-50…950 so all existing
+   bg-slate-*, text-slate-*, border-slate-* classes pick up the theme colors.
+   -------------------------------------------------------------------------- */
+[data-theme]:not(.dark) {
+  --color-slate-50: var(--bg);
+  --color-slate-100: var(--surface);
+  --color-slate-200: var(--border);
+  --color-slate-300: color-mix(in srgb, var(--border) 40%, var(--text-muted) 60%);
+  --color-slate-400: color-mix(in srgb, var(--text-muted) 80%, var(--text) 20%);
+  --color-slate-500: var(--text-muted);
+  --color-slate-600: color-mix(in srgb, var(--text-muted) 40%, var(--text) 60%);
+  --color-slate-700: color-mix(in srgb, var(--text) 75%, var(--text-muted) 25%);
+  --color-slate-800: color-mix(in srgb, var(--text) 88%, var(--surface) 12%);
+  --color-slate-900: var(--text);
+  --color-slate-950: var(--text);
+  --color-white: var(--surface-raised);
+
+  /* Chart chrome follows the theme */
+  --chart-grid: var(--border);
+  --chart-tick: var(--text-muted);
+  --chart-tooltip-bg: var(--surface-raised);
+  --chart-tooltip-border: var(--border);
+  --chart-tooltip-text: var(--text);
+}
+
+/* --------------------------------------------------------------------------
+   Dark-mode mapping: same principle, but the scale is inverted.
+   In dark mode, slate-950 is the page bg and slate-100 is the primary text.
+   The theme's .dark block has already swapped the semantic variable values.
+   -------------------------------------------------------------------------- */
+[data-theme].dark {
+  --color-slate-50: var(--text);
+  --color-slate-100: var(--text);
+  --color-slate-200: color-mix(in srgb, var(--text) 80%, var(--text-muted) 20%);
+  --color-slate-300: color-mix(in srgb, var(--text) 50%, var(--text-muted) 50%);
+  --color-slate-400: color-mix(in srgb, var(--text-muted) 80%, var(--text) 20%);
+  --color-slate-500: var(--text-muted);
+  --color-slate-600: color-mix(in srgb, var(--text-muted) 40%, var(--border) 60%);
+  --color-slate-700: var(--border);
+  --color-slate-800: var(--surface-raised);
+  --color-slate-900: var(--surface);
+  --color-slate-950: var(--bg);
+  --color-white: var(--surface-raised);
+
+  /* Chart chrome follows the theme */
+  --chart-grid: var(--border);
+  --chart-tick: var(--text-muted);
+  --chart-tooltip-bg: var(--surface);
+  --chart-tooltip-border: var(--border);
+  --chart-tooltip-text: var(--text);
+}
+

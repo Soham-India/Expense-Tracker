@@ -1,0 +1,93 @@
+/* ==========================================================================
+   Dracula — the iconic dark palette: purples, pinks and neon pastels
+   Usage: set data-theme="dracula" on <html>, <body> or any container.
+   Mode:  follows OS preference by default; force with data-mode="light"
+          or data-mode="dark" on the themed element (or .dark class on it
+          or any ancestor).
+   ========================================================================== */
+
+/* (typography block removed — using app defaults) */
+
+/* --------------------------------------------------------------------------
+   Light mode
+   -------------------------------------------------------------------------- */
+[data-theme="dracula"] {
+  color-scheme: light;
+
+  --bg: #f6f6fa;
+  --surface: #ecedf5;
+  --surface-raised: #ffffff;
+  --border: #d9dbe8;
+  --text: #23253a;
+  --text-muted: #5d6180;
+  --ring: #7a52cc;
+
+  --primary: #7a52cc;
+  --primary-hover: #6943b3;
+  --primary-subtle: #ece2fa;
+
+  --secondary: #c53693;
+  --secondary-hover: #ad3081;
+  --secondary-subtle: #fadfef;
+
+  --accent: #117c93;
+  --accent-hover: #0f6d81;
+  --accent-subtle: #d9f2f6;
+
+  --success: #1e7b3e;
+  --success-subtle: #dcf2e2;
+  --warning: #8f6318;
+  --warning-subtle: #f6ecd4;
+  --error: #bb3333;
+  --error-subtle: #fadddd;
+  --info: #5163af;
+  --info-subtle: #e2e6f8;
+
+  --shadow-sm: 0 1px 2px rgba(40, 42, 54, 0.10);
+  --shadow-md: 0 4px 14px rgba(40, 42, 54, 0.12);
+  --shadow-lg: 0 14px 36px rgba(40, 42, 54, 0.20);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — explicit override via attribute or class
+   -------------------------------------------------------------------------- */
+[data-theme="dracula"].dark {
+  color-scheme: dark;
+
+  --bg: #282a36;
+  --surface: #2f3140;
+  --surface-raised: #343746;
+  --border: #44475a;
+  --text: #f8f8f2;
+  --text-muted: #9ba1c2;
+  --ring: #bd93f9;
+
+  --primary: #bd93f9;
+  --primary-hover: #cba6fb;
+  --primary-subtle: #3d3554;
+
+  --secondary: #ff79c6;
+  --secondary-hover: #ff92d1;
+  --secondary-subtle: #47304a;
+
+  --accent: #8be9fd;
+  --accent-hover: #a3f0fd;
+  --accent-subtle: #2e4a56;
+
+  --success: #50fa7b;
+  --success-subtle: #274a33;
+  --warning: #ffb86c;
+  --warning-subtle: #4d4030;
+  --error: #ff6f6f;
+  --error-subtle: #4e2b31;
+  --info: #90a4d9;
+  --info-subtle: #33395a;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.55);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — automatic fallback to OS preference
+   -------------------------------------------------------------------------- */

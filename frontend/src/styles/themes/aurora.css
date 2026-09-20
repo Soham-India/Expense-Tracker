@@ -1,0 +1,83 @@
+/* ==========================================================================
+   Aurora - Polar night teal and violet with ice-blue shimmer. Electric, crisp and luminous.
+   Usage: set data-theme="aurora" on <html>, <body> or any container.
+   Mode:  follows OS preference by default; force with data-mode="light"
+   ========================================================================== */
+
+/* (typography block removed — using app defaults) */
+
+/* --------------------------------------------------------------------------
+   Light mode
+   -------------------------------------------------------------------------- */
+[data-theme="aurora"] {
+  color-scheme: light;
+
+  --bg: #f2faf6;
+  --surface: #e7efeb;
+  --surface-raised: #f9fdfb;
+  --border: #d7dedb;
+  --text: #272827;
+  --text-muted: #707372;
+  --ring: #1c806e;
+  --primary: #1c806e;
+  --primary-hover: #197161;
+  --primary-subtle: #d0e6e0;
+  --secondary: #7a5fb8;
+  --secondary-hover: #6b54a2;
+  --secondary-subtle: #dfe1ec;
+  --accent: #34799c;
+  --accent-hover: #2e6a89;
+  --accent-subtle: #d4e5e8;
+  --success: #38704c;
+  --success-subtle: #d5e6dc;
+  --warning: #7d6312;
+  --warning-subtle: #e4e6d2;
+  --error: #a8433d;
+  --error-subtle: #e9deda;
+  --info: #3b6794;
+  --info-subtle: #d5e4e8;
+
+  --shadow-sm: 0 1px 2px rgba(39, 40, 39, 0.08);
+  --shadow-md: 0 4px 14px rgba(39, 40, 39, 0.10);
+  --shadow-lg: 0 14px 36px rgba(39, 40, 39, 0.16);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode - explicit override via attribute or class
+   -------------------------------------------------------------------------- */
+[data-theme="aurora"].dark {
+  color-scheme: dark;
+
+  --bg: #0d1b1e;
+  --surface: #192629;
+  --surface-raised: #2a3639;
+  --border: #3b4649;
+  --text: #eeefef;
+  --text-muted: #9ea4a5;
+  --ring: #6db6a9;
+  --primary: #6db6a9;
+  --primary-hover: #7fbfb3;
+  --primary-subtle: #203a3a;
+  --secondary: #a997d1;
+  --secondary-hover: #b3a3d7;
+  --secondary-subtle: #2c3442;
+  --accent: #81b6d1;
+  --accent-hover: #90bfd7;
+  --accent-subtle: #243a42;
+  --success: #7fbf94;
+  --success-subtle: #263f38;
+  --warning: #d9b25e;
+  --warning-subtle: #3a3c2c;
+  --error: #e08080;
+  --error-subtle: #3b3134;
+  --info: #80aad9;
+  --info-subtle: #263a47;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 16px 44px rgba(0, 0, 0, 0.52);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode - automatic fallback to OS preference
+   -------------------------------------------------------------------------- */
