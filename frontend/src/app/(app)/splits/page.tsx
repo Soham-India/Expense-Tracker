@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Modal } from "@/components/ui/Modal";
+import { RowActions, rowActionsCell } from "@/components/ui/RowActions";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/toast";
 import {
@@ -86,7 +87,7 @@ export default function SplitsPage() {
         }
       />
 
-      <div className="flex gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1" role="tablist">
+      <div className="flex gap-1 overflow-x-auto card rounded-xl p-1 [scrollbar-width:none] sm:gap-1.5" role="tablist">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -94,7 +95,7 @@ export default function SplitsPage() {
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
             className={cn(
-              "flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer",
+              "shrink-0 grow whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors cursor-pointer sm:basis-0 sm:py-1.5",
               tab === t.id
                 ? "bg-splits-50 dark:bg-splits-500/10 text-splits-700 dark:text-splits-300"
                 : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50",
@@ -272,41 +273,33 @@ function ExpensesTab({
           No split expenses for this period.
         </div>
       ) : (
-        <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden card rounded-2xl">
           {[...expenses]
             .sort((a, b) => b.date.localeCompare(a.date))
             .map((e) => (
-              <li key={e.id} className="px-4 py-3 text-sm">
-                <div className="flex items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-slate-800 dark:text-slate-100">
+              <li key={e.id} className="py-3 pl-4 pr-2 text-sm sm:pr-4">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 sm:flex sm:gap-3">
+                  <div className="contents sm:block sm:min-w-0 sm:flex-1">
+                    <p className="col-start-1 row-start-1 truncate font-medium text-slate-800 dark:text-slate-100">
                       {e.description ?? e.groupName ?? "Split expense"}
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
+                    <p className="col-start-1 row-start-2 self-start text-xs text-slate-400 sm:mt-0.5 dark:text-slate-500">
                       {e.date}
                       {e.groupName ? ` · ${e.groupName}` : ""} · {e.splitMethod.toLowerCase()} ·{" "}
                       paid by {e.createdByPersonName}
                     </p>
                   </div>
-                  <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                  <span className="col-start-2 row-start-1 shrink-0 text-right font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                     {formatMoney(e.totalAmount)}
                   </span>
-                  <div className="flex shrink-0 gap-1">
-                    <button
-                      onClick={() => onEdit(e)}
-                      className="rounded-md px-2 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => onDelete(e)}
-                      className="rounded-md px-2 py-1 text-xs font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-300 cursor-pointer"
-                    >
-                      Delete
-                    </button>
-                  </div>
+                  <RowActions
+                    className={cn(rowActionsCell, "self-start max-sm:mt-[-0.375rem]")}
+                    label={e.description ?? "split expense"}
+                    onEdit={() => onEdit(e)}
+                    onDelete={() => onDelete(e)}
+                  />
                 </div>
-                <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-1.5 flex pr-2 sm:pr-0 flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
                   {e.participants.map((p) => (
                     <span key={p.personId}>
                       {p.personName}:{" "}
@@ -368,15 +361,15 @@ function BalancesTab({
             No balances with anyone - all square.
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden card rounded-2xl">
             {balances.people.map((p) => (
-              <li key={p.personId} className="flex items-center gap-3 px-4 py-3 text-sm">
-                <span className="flex-1 truncate font-medium text-slate-800 dark:text-slate-100">
+              <li key={p.personId} className="flex items-center gap-2 px-4 py-3 text-sm sm:gap-3">
+                <span className="min-w-0 flex-1 truncate font-medium text-slate-800 dark:text-slate-100">
                   {p.personName}
                 </span>
                 <span
                   className={cn(
-                    "text-xs",
+                    "shrink-0 whitespace-nowrap text-xs",
                     p.amount > 0 ? "text-red-600 dark:text-red-400" : "text-actual-700 dark:text-actual-300",
                   )}
                 >
@@ -406,13 +399,13 @@ function BalancesTab({
           <h2 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
             All directions
           </h2>
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden card rounded-2xl">
             {balances.pairs.map((p, i) => (
-              <li key={`${p.fromPersonId}-${p.toPersonId}-${i}`} className="flex items-center gap-2 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-400">
-                <span className="font-medium text-slate-800 dark:text-slate-100">{p.fromPersonName}</span>
+              <li key={`${p.fromPersonId}-${p.toPersonId}-${i}`} className="flex min-w-0 items-center gap-2 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-400">
+                <span className="min-w-0 truncate font-medium text-slate-800 dark:text-slate-100">{p.fromPersonName}</span>
                 <span aria-hidden>→</span>
-                <span className="font-medium text-slate-800 dark:text-slate-100">{p.toPersonName}</span>
-                <span className="ml-auto font-semibold tabular-nums">
+                <span className="min-w-0 truncate font-medium text-slate-800 dark:text-slate-100">{p.toPersonName}</span>
+                <span className="ml-auto shrink-0 pl-2 font-semibold tabular-nums">
                   {formatMoney(p.amount)}
                 </span>
               </li>
@@ -436,7 +429,7 @@ function StatCard({
   caption?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+    <div className="card rounded-2xl p-5">
       <p className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
         {label}
       </p>
@@ -682,7 +675,7 @@ function SettlementsTab({
           No settlements this month.
         </div>
       ) : (
-        <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden card rounded-2xl">
           {[...settlements]
             .sort((a, b) => b.date.localeCompare(a.date))
             .map((s) => (
@@ -700,7 +693,7 @@ function SettlementsTab({
                     {s.actualTransactionId ? " · linked to Actual" : ""}
                   </p>
                 </div>
-                <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                <span className="shrink-0 font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                   {formatMoney(s.amount)}
                 </span>
               </li>

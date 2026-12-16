@@ -148,7 +148,7 @@ export function RecurringManager() {
           No templates yet - e.g. &quot;Rent, outgoing, 1st of every month&quot;.
         </div>
       ) : (
-        <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden card rounded-2xl">
           {templates.map((t) => {
             const prep = prepareById.get(t.id);
             const blocked = !!prep?.blockReason || prep?.alreadyConfirmed;

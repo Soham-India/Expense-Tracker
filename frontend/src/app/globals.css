@@ -27,6 +27,37 @@
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  /* Headings + big figures. Geist everywhere except themes that opt in. */
+  --font-display: var(--theme-display-font, var(--font-geist-sans));
+
+  /* Brand tokens: every color theme defines --primary/--accent, so these
+     utilities (bg-brand, text-brand, ring-brand…) follow the active theme. */
+  --color-brand: var(--primary);
+  --color-brand-hover: var(--primary-hover);
+  --color-brand-subtle: var(--primary-subtle);
+  --color-brand-ink: var(--primary-ink, var(--brand-ink-fallback));
+  --color-highlight: var(--accent);
+  --color-gold: var(--gold, var(--warning));
+  --color-gold-ink: var(--gold-ink, #1c1400);
+
+  /* Fixed white for text/marks on coloured surfaces (brand gradient, red).
+     Needed because themes remap --color-white to their raised surface. */
+  --color-snow: #ffffff;
+}
+
+/* Fallbacks for a page rendered without any data-theme attribute. */
+:root {
+  /* Text on --primary for themes that don't declare --primary-ink:
+     light-mode primaries are dark (white text), dark-mode ones are light. */
+  --brand-ink-fallback: #ffffff;
+  --primary: #0f172a;
+  --primary-hover: #334155;
+  --primary-subtle: #e2e8f0;
+  --accent: #0284c7;
+}
+
+:root.dark {
+  --brand-ink-fallback: var(--bg, #0f172a);
 }
 
 /*
@@ -96,6 +127,7 @@
 @import "../styles/themes/aurora.css";
 @import "../styles/themes/matcha.css";
 @import "../styles/themes/slate.css";
+@import "../styles/themes/midnight.css";
 
 /* --------------------------------------------------------------------------
    Light-mode mapping: semantic theme vars → Tailwind slate scale.
@@ -152,3 +184,96 @@
   --chart-tooltip-text: var(--text);
 }
 
+
+/* ==========================================================================
+   Surfaces.
+   `card` is the shared panel style. Themes may override its look through
+   --card-bg / --card-border / --card-shadow (Midnight does: glass panels);
+   everything else falls back to the plain white / slate-900 card.
+   ========================================================================== */
+@utility card {
+  border-width: 1px;
+  border-color: var(--card-border, var(--color-slate-200));
+  background: var(--card-bg, var(--color-white));
+  box-shadow: var(--card-shadow, none);
+}
+
+.dark .card {
+  border-color: var(--card-border, var(--color-slate-800));
+  background: var(--card-bg, var(--color-slate-900));
+}
+
+/* Dashboard balance card: theme hero gradient, else a primary gradient. */
+@utility hero-surface {
+  background: var(
+    --hero-bg,
+    linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--primary) 70%, #000) 0%,
+      color-mix(in srgb, var(--primary) 35%, #000) 100%
+    )
+  );
+  color: var(--color-snow);
+}
+
+/* Ambient page glow (only themes that define --app-backdrop get one). */
+body {
+  background-image: var(--app-backdrop, none);
+  background-attachment: fixed;
+}
+
+/* --------------------------------------------------------------------------
+   Mobile / touch.
+   -------------------------------------------------------------------------- */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Never let one wide element give the whole page a sideways scroll. */
+body {
+  overflow-x: clip;
+}
+
+@media (max-width: 1023px) {
+  /* Fixed backgrounds repaint on every scroll frame on mobile (and iOS
+     ignores them anyway) - let the glow scroll with the page instead. */
+  body {
+    background-attachment: scroll;
+  }
+}
+
+@media (max-width: 639px) {
+  /* iOS Safari zooms the page when a focused field is under 16px. This is
+     unlayered on purpose so it beats text-xs / text-sm utilities. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Midnight: Sora for headings and figures, tighter tracking. */
+[data-theme="midnight"] {
+  --theme-display-font: var(--font-sora);
+}
+
+/* Glass blur for Midnight cards. Desktop only: a blur layer per card makes
+   scrolling stutter on phones, and the glow behind is subtle there anyway. */
+@supports (backdrop-filter: blur(1px)) {
+  @media (min-width: 1024px) {
+    [data-theme="midnight"] .card {
+      backdrop-filter: blur(14px) saturate(140%);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

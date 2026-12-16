@@ -69,7 +69,7 @@ export function ChartFrame({
   return (
     <section
       className={cn(
-        "rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900",
+        "card rounded-2xl p-4",
         className,
       )}
     >
@@ -230,7 +230,7 @@ export function Stat({
   caption?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+    <div className="card rounded-2xl p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
         {label}
       </p>

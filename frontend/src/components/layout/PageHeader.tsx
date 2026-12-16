@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 type Accent = "neutral" | "ideal" | "actual" | "splits";
 
 const accentChip: Record<Accent, string> = {
-  neutral: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  neutral: "bg-brand-subtle text-brand dark:bg-brand/15",
   ideal: "bg-ideal-100 text-ideal-700 dark:bg-ideal-500/15 dark:text-ideal-300",
   actual:
     "bg-actual-100 text-actual-700 dark:bg-actual-500/15 dark:text-actual-300",
@@ -26,7 +26,7 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-      <div className="flex items-start gap-3">
+      <div className="flex min-w-0 items-start gap-3">
         {icon && (
           <div
             className={cn(
@@ -38,7 +38,7 @@ export function PageHeader({
           </div>
         )}
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl dark:text-slate-100">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-[28px] dark:text-slate-100">
             {title}
           </h1>
           {subtitle && (
@@ -48,7 +48,12 @@ export function PageHeader({
           )}
         </div>
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && (
+        // Phones: actions take a full row and share it equally.
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:flex-1 max-sm:[&>*]:justify-center">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/cn";
 import { LogOutIcon, XIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { AppLogo } from "@/components/ui/AppLogo";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   isNavItemActive,
@@ -41,10 +42,10 @@ function DrawerLink({
       href={item.href}
       onClick={onNavigate}
       className={cn(
-        "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+        "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
         active
           ? cn(
-              "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100",
+              "bg-brand-subtle text-brand dark:bg-brand/15 dark:text-slate-100",
               accentText && "[&>svg]:text-inherit",
             )
           : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100",
@@ -82,7 +83,7 @@ export function MobileMenu({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-slate-950/40 lg:hidden"
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm lg:hidden"
           onClick={onClose}
         >
           <motion.aside
@@ -91,14 +92,12 @@ export function MobileMenu({
             exit={{ x: "100%" }}
             transition={{ type: "tween", duration: 0.22 }}
             onClick={(e) => e.stopPropagation()}
-            className="absolute right-0 top-0 flex h-full w-72 flex-col bg-white shadow-xl dark:bg-slate-900"
+            className="absolute right-0 top-0 flex h-full w-72 flex-col border-l border-slate-200 bg-white shadow-[var(--shadow-lg)] dark:border-slate-800 dark:bg-slate-900"
             role="dialog"
             aria-label="Menu"
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-4 dark:border-slate-800">
-              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Menu
-              </p>
+              <AppLogo size="sm" />
               <button
                 onClick={onClose}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-300"

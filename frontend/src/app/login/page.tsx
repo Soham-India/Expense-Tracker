@@ -76,7 +76,7 @@ export default function LoginPage() {
           New here?{" "}
           <Link
             href="/register"
-            className="font-medium text-ideal-700 dark:text-ideal-300 hover:underline"
+            className="font-medium text-brand hover:underline"
           >
             Create an account
           </Link>
@@ -102,7 +102,7 @@ export default function LoginPage() {
           error={errors.password?.message}
           {...register("password")}
         />
-        <Button type="submit" loading={isLoading} className="w-full">
+        <Button type="submit" size="lg" loading={isLoading} className="w-full">
           Log in
         </Button>
       </form>

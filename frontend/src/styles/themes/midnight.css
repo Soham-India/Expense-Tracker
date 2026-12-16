@@ -1,0 +1,130 @@
+/* ==========================================================================
+   Midnight — the default theme.
+   Deep ink-navy surfaces, an electric cobalt primary, glacier-cyan for
+   highlights and a single warm gold reserved for "act on this" moments.
+   Dark mode is the hero; light mode is the frosted-glass counterpart
+   (navy ink on pale blue-white panels).
+
+   Besides the shared semantic variables every theme defines, Midnight sets
+   a few optional "surface effect" variables that globals.css consumes with
+   neutral fallbacks, so other themes are unaffected:
+     --app-backdrop   page background image (ambient glow)
+     --card-bg        card fill (may be a gradient)
+     --card-border    card border colour
+     --card-shadow    card shadow (inset highlight + depth)
+     --hero-bg        background for the dashboard balance card
+     --gold / --gold-ink   warm highlight + its text colour
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Light mode — frosted panels
+   -------------------------------------------------------------------------- */
+[data-theme="midnight"] {
+  color-scheme: light;
+
+  --bg: #e9eff8;
+  --surface: #dde6f2;
+  --surface-raised: #ffffff;
+  --border: #cdd8e8;
+  --text: #0b1a33;
+  --text-muted: #5b6b86;
+  --ring: #2f6bff;
+
+  --primary: #2459e8;
+  --primary-hover: #1b47c4;
+  --primary-subtle: #dce6ff;
+  --primary-ink: #ffffff;
+
+  --secondary: #3d4f6e;
+  --secondary-hover: #2c3b56;
+  --secondary-subtle: #dfe6f1;
+
+  --accent: #0a8fd6;
+  --accent-hover: #0776b1;
+  --accent-subtle: #d9effb;
+
+  --gold: #e0a526;
+  --gold-ink: #3a2700;
+
+  --success: #138a52;
+  --success-subtle: #d7f2e4;
+  --warning: #b9770c;
+  --warning-subtle: #fbeccc;
+  --error: #d23b3b;
+  --error-subtle: #fbdede;
+  --info: #0a8fd6;
+  --info-subtle: #d9effb;
+
+  --shadow-sm: 0 1px 2px rgba(11, 26, 51, 0.06);
+  --shadow-md: 0 6px 18px -6px rgba(11, 26, 51, 0.14);
+  --shadow-lg: 0 24px 48px -16px rgba(11, 26, 51, 0.22);
+
+  --app-backdrop:
+    radial-gradient(900px 520px at 100% -10%, rgba(47, 107, 255, 0.14), transparent 60%),
+    radial-gradient(700px 480px at -10% 110%, rgba(10, 143, 214, 0.10), transparent 60%);
+  --card-bg: rgba(255, 255, 255, 0.78);
+  --card-border: rgba(255, 255, 255, 0.9);
+  --card-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.8) inset,
+    0 10px 30px -18px rgba(11, 26, 51, 0.35);
+  --hero-bg:
+    radial-gradient(120% 140% at 100% 0%, #3d7bff 0%, transparent 55%),
+    linear-gradient(150deg, #1d4fd6 0%, #10307f 55%, #0b1f55 100%);
+}
+
+/* --------------------------------------------------------------------------
+   Dark mode — the hero aesthetic
+   -------------------------------------------------------------------------- */
+[data-theme="midnight"].dark {
+  color-scheme: dark;
+
+  --bg: #050b18;
+  --surface: #0a1426;
+  --surface-raised: #101d35;
+  --border: #1b2b4a;
+  --text: #e6ecf7;
+  --text-muted: #7f90b0;
+  --ring: #4d84ff;
+
+  --primary: #2f6bff;
+  --primary-hover: #4d84ff;
+  --primary-subtle: #0f2150;
+  --primary-ink: #ffffff;
+
+  --secondary: #6b7ea3;
+  --secondary-hover: #93a3c3;
+  --secondary-subtle: #13213c;
+
+  --accent: #5cc8ff;
+  --accent-hover: #8ad8ff;
+  --accent-subtle: #0b2a44;
+
+  --gold: #f2bc4b;
+  --gold-ink: #2a1c00;
+
+  --success: #34d399;
+  --success-subtle: #0a2a22;
+  --warning: #f2bc4b;
+  --warning-subtle: #2e2208;
+  --error: #ff6b6b;
+  --error-subtle: #331418;
+  --info: #5cc8ff;
+  --info-subtle: #0b2a44;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 8px 24px -8px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 28px 60px -20px rgba(0, 0, 0, 0.75);
+  --shadow-glow: 0 10px 30px -8px rgba(47, 107, 255, 0.55);
+
+  --app-backdrop:
+    radial-gradient(1000px 600px at 105% -15%, rgba(47, 107, 255, 0.20), transparent 60%),
+    radial-gradient(800px 520px at -15% 115%, rgba(92, 200, 255, 0.08), transparent 60%);
+  --card-bg: linear-gradient(180deg, rgba(20, 36, 66, 0.72) 0%, rgba(12, 23, 44, 0.72) 100%);
+  --card-border: rgba(77, 132, 255, 0.14);
+  --card-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.05) inset,
+    0 18px 40px -24px rgba(0, 0, 0, 0.9);
+  --hero-bg:
+    radial-gradient(120% 140% at 100% 0%, rgba(92, 200, 255, 0.35) 0%, transparent 50%),
+    linear-gradient(150deg, #2f6bff 0%, #1a3fae 50%, #0c1f5c 100%);
+}

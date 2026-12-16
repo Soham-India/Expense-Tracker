@@ -94,7 +94,7 @@ export default function ReportsPage({
               className={cn(
                 "rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors",
                 d === domain
-                  ? "border-slate-800 bg-slate-900 text-white"
+                  ? "border-brand bg-brand text-brand-ink"
                   : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50",
               )}
             >
@@ -112,7 +112,7 @@ export default function ReportsPage({
                 className={cn(
                   "rounded-md px-3 py-1 text-xs font-medium capitalize cursor-pointer",
                   period === p
-                    ? "bg-slate-900 text-white"
+                    ? "bg-brand text-brand-ink"
                     : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200",
                 )}
               >
@@ -721,7 +721,7 @@ function ActualMonthly({ ref: month }: { ref: string }) {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[480px] whitespace-nowrap text-left text-xs">
               <thead>
                 <tr className="text-slate-400 dark:text-slate-500">
                   <th className="pb-2 pr-3 font-medium uppercase tracking-wide">Account</th>

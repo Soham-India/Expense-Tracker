@@ -17,6 +17,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Modal } from "@/components/ui/Modal";
+import { RowActions, rowActionsCell, rowGrid } from "@/components/ui/RowActions";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/toast";
 import {
@@ -301,28 +302,28 @@ export default function ActualPage() {
             No transactions match these filters - record your first one.
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden card rounded-2xl">
             {[...transactions]
               .sort((a, b) => b.date.localeCompare(a.date))
               .map((t) => (
-                <li key={t.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+                <li key={t.id} className={cn(rowGrid, "grid-cols-[auto_minmax(0,1fr)_auto]")}>
                   {t.type === "TRANSFER" ? (
-                    <SwapIcon className="size-4 shrink-0 text-sky-600 dark:text-sky-400" />
+                    <SwapIcon className="row-span-2 size-4 shrink-0 text-sky-600 dark:text-sky-400" />
                   ) : (
                     <ArrowUpIcon
                       className={cn(
-                        "size-4 shrink-0",
+                        "row-span-2 size-4 shrink-0",
                         t.type === "INCOMING"
                           ? "text-actual-600 dark:text-actual-400"
                           : "text-slate-400 dark:text-slate-500",
                       )}
                     />
                   )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-slate-800 dark:text-slate-100">
+                  <div className="contents sm:block sm:min-w-0 sm:flex-1">
+                    <p className="col-start-2 row-start-1 truncate font-medium text-slate-800 dark:text-slate-100">
                       {t.description ?? t.categoryName ?? labelFor(t)}
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
+                    <p className="col-start-2 row-start-2 truncate text-xs text-slate-400 sm:mt-0.5 dark:text-slate-500">
                       {t.date}
                       {t.accountName
                         ? t.type === "TRANSFER"
@@ -335,7 +336,7 @@ export default function ActualPage() {
                   </div>
                   <span
                     className={cn(
-                      "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                      "hidden rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide sm:inline",
                       typeBadge[t.type],
                     )}
                   >
@@ -343,7 +344,7 @@ export default function ActualPage() {
                   </span>
                   <span
                     className={cn(
-                      "w-28 text-right font-semibold tabular-nums",
+                      "col-start-3 row-start-1 shrink-0 text-right font-semibold tabular-nums sm:w-28",
                       t.type === "INCOMING"
                         ? "text-actual-700 dark:text-actual-300"
                         : t.type === "OUTGOING"
@@ -357,20 +358,12 @@ export default function ActualPage() {
                         ? `-${formatMoney(t.amount)}`
                         : formatMoney(t.amount)}
                   </span>
-                  <div className="flex shrink-0 gap-1">
-                    <button
-                      onClick={() => setEditingTxn(t)}
-                      className="rounded-md px-2 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => setDeletingTxn(t)}
-                      className="rounded-md px-2 py-1 text-xs font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-300 cursor-pointer"
-                    >
-                      Delete
-                    </button>
-                  </div>
+                  <RowActions
+                    className={rowActionsCell}
+                    label={t.description ?? labelFor(t)}
+                    onEdit={() => setEditingTxn(t)}
+                    onDelete={() => setDeletingTxn(t)}
+                  />
                 </li>
               ))}
           </ul>

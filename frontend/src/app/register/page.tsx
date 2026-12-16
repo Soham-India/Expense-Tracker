@@ -84,7 +84,7 @@ export default function RegisterPage() {
           Already have an account?{" "}
           <Link
             href="/login"
-            className="font-medium text-ideal-700 dark:text-ideal-300 hover:underline"
+            className="font-medium text-brand hover:underline"
           >
             Log in
           </Link>
@@ -119,7 +119,7 @@ export default function RegisterPage() {
           error={errors.password?.message}
           {...register("password")}
         />
-        <Button type="submit" loading={isLoading} className="w-full">
+        <Button type="submit" size="lg" loading={isLoading} className="w-full">
           Create account
         </Button>
       </form>

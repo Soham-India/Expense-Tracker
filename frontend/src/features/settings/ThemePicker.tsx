@@ -1,6 +1,9 @@
 "use client";
 
-import { useTheme } from "@/components/theme/ThemeProvider";
+import {
+  DEFAULT_COLOR_THEME,
+  useTheme,
+} from "@/components/theme/ThemeProvider";
 import { COLOR_THEMES } from "@/lib/colorThemes";
 import { useMounted } from "@/lib/useMounted";
 import { Select } from "@/components/ui/Field";
@@ -13,13 +16,12 @@ export function ThemePicker() {
   const mounted = useMounted();
   const { colorTheme, setColorTheme, resolvedTheme } = useTheme();
 
-  const selectedTheme = colorTheme
-    ? COLOR_THEMES.find((t) => t.id === colorTheme)
-    : null;
+  const activeId = colorTheme ?? DEFAULT_COLOR_THEME;
+  const selectedTheme = COLOR_THEMES.find((t) => t.id === activeId) ?? null;
 
   const activeSwatch = selectedTheme
     ? selectedTheme.swatch
-    : ["#0f172a", "#475569", "#64748b", "#94a3b8", "#f8fafc"];
+    : ["#060d1b", "#3b82f6", "#38bdf8", "#7a8ba8", "#e8edf5"];
 
   return (
     <section>
@@ -35,14 +37,12 @@ export function ThemePicker() {
       <div className="flex max-w-sm flex-col gap-3">
         <Select
           disabled={!mounted}
-          value={colorTheme || "default"}
+          value={activeId}
           onChange={(e) => {
-            const val = e.target.value;
-            setColorTheme(val === "default" ? null : val);
+            setColorTheme(e.target.value);
           }}
           aria-label="Select Color Theme"
         >
-          <option value="default">Default (Slate)</option>
           {COLOR_THEMES.map((t) => {
             const isDarkOnly = t.modes.length === 1 && t.modes[0] === "dark";
             const isIncompatible = isDarkOnly && resolvedTheme === "light";

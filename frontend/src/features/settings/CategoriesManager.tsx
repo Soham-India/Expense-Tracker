@@ -144,7 +144,7 @@ export function CategoriesManager() {
             <li
               key={c.id}
               className={cn(
-                "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5",
+                "card rounded-xl p-3.5",
                 c.hidden && "opacity-60",
               )}
             >
@@ -167,7 +167,7 @@ export function CategoriesManager() {
                     ▼
                   </button>
                 </div>
-                <span className="font-medium text-slate-800 dark:text-slate-100">{c.name}</span>
+                <span className="min-w-0 truncate font-medium text-slate-800 dark:text-slate-100">{c.name}</span>
                 <span
                   className={cn(
                     "rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
@@ -244,7 +244,7 @@ export function CategoriesManager() {
                     }}
                     maxLength={80}
                     placeholder="Add subcategory…"
-                    className="w-36 rounded-full border border-dashed border-slate-300 dark:border-slate-700 px-2.5 py-0.5 text-xs placeholder:text-slate-300 dark:placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-slate-300 dark:focus:ring-slate-700"
+                    className="w-32 min-w-0 rounded-full border border-dashed sm:w-36 border-slate-300 dark:border-slate-700 px-2.5 py-0.5 text-xs placeholder:text-slate-300 dark:placeholder:text-slate-600 focus:outline-none focus:ring-1 focus:ring-slate-300 dark:focus:ring-slate-700"
                   />
                   <Button
                     size="sm"

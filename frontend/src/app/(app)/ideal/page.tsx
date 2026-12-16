@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Input } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
+import { RowActions, rowActionsCell, rowGrid } from "@/components/ui/RowActions";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/toast";
 import {
@@ -112,13 +113,13 @@ export default function IdealPage() {
       {monthsLoading ? (
         <Skeleton className="h-10 w-full rounded-lg" />
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
           {months.map((m) => (
             <button
               key={m.id}
               onClick={() => setSelected(m.month)}
               className={cn(
-                "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors cursor-pointer",
+                "shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors cursor-pointer",
                 m.month === selectedMonth
                   ? "border-ideal-500 bg-ideal-50 dark:bg-ideal-500/10 text-ideal-700 dark:text-ideal-300"
                   : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50",
@@ -132,7 +133,7 @@ export default function IdealPage() {
           ))}
           <button
             onClick={() => dispatch(openStartMonth())}
-            className="rounded-full border border-dashed border-ideal-400 px-3.5 py-1.5 text-sm font-medium text-ideal-600 dark:text-ideal-400 hover:bg-ideal-50 dark:hover:bg-ideal-500/10 cursor-pointer"
+            className="shrink-0 whitespace-nowrap rounded-full border border-dashed border-ideal-400 px-3.5 py-1.5 text-sm font-medium text-ideal-600 dark:text-ideal-400 hover:bg-ideal-50 dark:hover:bg-ideal-500/10 cursor-pointer"
           >
             + Start a month
           </button>
@@ -165,7 +166,7 @@ export default function IdealPage() {
         />
       ) : null}
       {selectedMonth && summaryLoading ? (
-        <div className="mt-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+        <div className="mt-6 card rounded-2xl p-4 sm:p-5">
           <div className="space-y-3">
             <Skeleton className="h-5 w-40" />
             <Skeleton className="h-8 w-56" />
@@ -210,17 +211,17 @@ export default function IdealPage() {
                 : `No ${filter.toLowerCase()} entries this month.`}
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden card rounded-2xl">
               {sortedTransactions.map((t) => (
                 <li
                   key={t.id}
-                  className="flex items-center gap-3 px-4 py-3 text-sm"
+                  className={cn(rowGrid, "grid-cols-[minmax(0,1fr)_auto]")}
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-slate-800 dark:text-slate-100">
+                  <div className="contents sm:block sm:min-w-0 sm:flex-1">
+                    <p className="col-start-1 row-start-1 truncate font-medium text-slate-800 dark:text-slate-100">
                       {t.description ?? t.categoryName ?? "Ideal entry"}
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
+                    <p className="col-start-1 row-start-2 truncate text-xs text-slate-400 sm:mt-0.5 dark:text-slate-500">
                       {formatDateLabel(t.date)}
                       {t.categoryName ? ` · ${t.categoryName}` : ""}
                       {t.subcategoryName ? ` / ${t.subcategoryName}` : ""}
@@ -228,7 +229,7 @@ export default function IdealPage() {
                   </div>
                   <span
                     className={cn(
-                      "font-semibold tabular-nums",
+                      "col-start-2 row-start-1 shrink-0 text-right font-semibold tabular-nums",
                       t.type === "INCOMING"
                         ? "text-ideal-700 dark:text-ideal-300"
                         : "text-slate-700 dark:text-slate-300",
@@ -238,20 +239,12 @@ export default function IdealPage() {
                       ? formatMoneySigned(t.amount)
                       : `-${formatMoney(t.amount)}`}
                   </span>
-                  <div className="flex shrink-0 gap-1">
-                    <button
-                      onClick={() => setEditing(t)}
-                      className="rounded-md px-2 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => setDeleting(t)}
-                      className="rounded-md px-2 py-1 text-xs font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-300 cursor-pointer"
-                    >
-                      Delete
-                    </button>
-                  </div>
+                  <RowActions
+                    className={rowActionsCell}
+                    label={t.description ?? t.categoryName ?? "entry"}
+                    onEdit={() => setEditing(t)}
+                    onDelete={() => setDeleting(t)}
+                  />
                 </li>
               ))}
             </ul>
@@ -345,7 +338,7 @@ function SummaryCard({
   onEditStarting: () => void;
 }) {
   return (
-    <div className="mt-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+    <div className="mt-6 card rounded-2xl p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
@@ -353,7 +346,7 @@ function SummaryCard({
           </p>
           {summary.overBudget ? (
             <>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-red-600 dark:text-red-400">
+              <p className="mt-1 text-xl font-bold tabular-nums text-red-600 sm:text-2xl dark:text-red-400">
                 Over Budget {formatMoney(summary.overBudgetAmount)}
               </p>
               <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
@@ -380,7 +373,7 @@ function SummaryCard({
             <button
               onClick={onEditStarting}
               aria-label="Edit starting incoming"
-              className="rounded p-0.5 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer text-xs"
+              className="-m-1.5 rounded-md p-1.5 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 cursor-pointer text-xs"
             >
               ✎
             </button>

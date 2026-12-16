@@ -16,6 +16,10 @@ export type ResolvedTheme = "light" | "dark";
 const STORAGE_KEY = "expense-tracker:theme";
 const COLOR_THEME_KEY = "expense-tracker:color-theme";
 
+/** Out-of-the-box look: Midnight, dark. Users' saved choices always win. */
+export const DEFAULT_COLOR_THEME = "midnight";
+const DEFAULT_MODE: Theme = "dark";
+
 /**
  * Blocking script for the root layout <head>. Applies the stored (or system)
  * theme class before first paint so there is no flash of the wrong theme.
@@ -24,15 +28,15 @@ const COLOR_THEME_KEY = "expense-tracker:color-theme";
  */
 export const themeInitScript = `(function(){try{var t=localStorage.getItem(${JSON.stringify(
   STORAGE_KEY,
-)})||"system";var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var c=document.documentElement.classList;d?c.add("dark"):c.remove("dark");var ct=localStorage.getItem(${JSON.stringify(
+)})||${JSON.stringify(DEFAULT_MODE)};var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var c=document.documentElement.classList;d?c.add("dark"):c.remove("dark");var ct=localStorage.getItem(${JSON.stringify(
   COLOR_THEME_KEY,
-)});if(ct){document.documentElement.setAttribute("data-theme",ct)}else{document.documentElement.removeAttribute("data-theme")}}catch(e){}})();`;
+)})||${JSON.stringify(DEFAULT_COLOR_THEME)};document.documentElement.setAttribute("data-theme",ct)}catch(e){}})();`;
 
 interface ThemeContextValue {
   theme: Theme;
   resolvedTheme: ResolvedTheme;
   setTheme: (theme: Theme) => void;
-  /** The active color theme id, or null for the default (slate) palette. */
+  /** The active color theme id (falls back to DEFAULT_COLOR_THEME). */
   colorTheme: string | null;
   setColorTheme: (id: string | null) => void;
 }
@@ -51,9 +55,9 @@ function readStored(): Theme {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw === "light" || raw === "dark" || raw === "system") return raw;
   } catch {
-    // storage unavailable (private mode etc.) - fall back to system
+    // storage unavailable (private mode etc.) - fall back to the default
   }
-  return "system";
+  return DEFAULT_MODE;
 }
 
 function notify() {
@@ -82,7 +86,7 @@ function getSnapshot(): Theme {
 }
 
 function getServerSnapshot(): Theme {
-  return "system";
+  return DEFAULT_MODE;
 }
 
 // ---------------------------------------------------------------------------
@@ -109,9 +113,9 @@ const colorListeners = new Set<() => void>();
 
 function readColorTheme(): string | null {
   try {
-    return localStorage.getItem(COLOR_THEME_KEY) || null;
+    return localStorage.getItem(COLOR_THEME_KEY) || DEFAULT_COLOR_THEME;
   } catch {
-    return null;
+    return DEFAULT_COLOR_THEME;
   }
 }
 
@@ -138,7 +142,7 @@ function getColorSnapshot(): string | null {
 }
 
 function getColorServerSnapshot(): string | null {
-  return null;
+  return DEFAULT_COLOR_THEME;
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

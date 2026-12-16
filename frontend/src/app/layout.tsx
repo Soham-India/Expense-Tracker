@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono, Sora } from "next/font/google";
 import Providers from "./Providers";
 import { themeInitScript } from "@/components/theme/ThemeProvider";
 import "./globals.css";
@@ -14,6 +14,19 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+/** Display face for the Midnight theme (headings and money figures). */
+const sora = Sora({
+  variable: "--font-sora",
+  subsets: ["latin"],
+});
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#050b18" },
+    { media: "(prefers-color-scheme: light)", color: "#e9eff8" },
+  ],
+};
+
 export const metadata: Metadata = {
   title: {
     default: "Expense Tracker",
@@ -27,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${sora.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

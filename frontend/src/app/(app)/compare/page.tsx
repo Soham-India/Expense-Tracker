@@ -59,7 +59,40 @@ export default function ComparePage() {
           {getApiError(error).message}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <>
+        {/* Phones: one card per metric instead of a sideways-scrolling table */}
+        <ul className="space-y-3 sm:hidden">
+          {data.rows.map((row) => (
+            <li key={row.metric} className="card rounded-2xl p-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="font-medium text-slate-800 dark:text-slate-100">{row.metric}</p>
+                <p className="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                  {formatPercent(row.differencePercent)}
+                </p>
+              </div>
+              <dl className="mt-3 space-y-1.5 text-sm">
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-ideal-600 dark:text-ideal-400">Ideal</dt>
+                  <dd className="tabular-nums text-ideal-700 dark:text-ideal-300">{formatMoney(row.ideal)}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-actual-600 dark:text-actual-400">Actual</dt>
+                  <dd className="tabular-nums text-actual-700 dark:text-actual-300">{formatMoney(row.actual)}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-3 border-t border-slate-100 pt-1.5 dark:border-slate-800">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">Difference</dt>
+                  <dd className="font-semibold tabular-nums text-slate-800 dark:text-slate-100">{formatMoneySigned(row.difference)}</dd>
+                </div>
+              </dl>
+              {row.note ? (
+                <p className="mt-3 border-t border-slate-100 pt-2.5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                  {row.note}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto card rounded-2xl sm:block">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 text-xs text-slate-400 dark:text-slate-500">
@@ -104,6 +137,7 @@ export default function ComparePage() {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </>
   );

@@ -17,6 +17,13 @@ export interface ColorTheme {
 
 export const COLOR_THEMES: readonly ColorTheme[] = [
   {
+    id: "midnight",
+    displayName: "Midnight",
+    description: "Deep navy blues with icy accents — a premium finance app aesthetic.",
+    swatch: ["#060d1b", "#3b82f6", "#38bdf8", "#7a8ba8", "#e8edf5"],
+    modes: ["light", "dark"],
+  },
+  {
     id: "nord",
     displayName: "Nord",
     description: "Cool arctic blues and grays. Calm, professional, low-friction.",
