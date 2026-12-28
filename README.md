@@ -42,7 +42,7 @@ Backend/expence-tracker/expence-tracker/
 └── src/main/resources/
     ├── application.properties          # Placeholders only — safe to commit
     ├── application.properties.example  # Template for local secrets
-    └── db/migration/V1__initial_schema.sql
+    └── db/migration/                   # Flyway migrations
 ```
 
 ## Getting Started
@@ -65,7 +65,7 @@ Backend/expence-tracker/expence-tracker/
    CREATE DATABASE expense_tracker;
    ```
 
-   Flyway applies `V1__initial_schema.sql` automatically on first boot (14 tables, 9 PG enums, settlement ledger view).
+   Flyway applies the migrations automatically on first boot (14 tables, 9 PG enums, settlement ledger view).
 
 3. **Run**:
 
@@ -81,13 +81,35 @@ Backend/expence-tracker/expence-tracker/
 
 On first registration the app seeds default categories (Food/Travel/Shopping/Bills/Entertainment/Other), the user's self `Person` record, and is ready for all three systems immediately.
 
+## Google Sign-In and Password Reset
+
+Both are optional and stay off until configured. Templates: `application.properties.example` and `frontend/.env.example`.
+
+**Google sign-in**
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), configure the consent screen and create an OAuth client ID of type *Web application*.
+2. Under *Authorized JavaScript origins* add `http://localhost`, `http://localhost:3000` and your Vercel URL. No redirect URI or client secret is needed.
+3. Set the same client ID as `GOOGLE_CLIENT_ID` (backend) and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (frontend; rebuild after changing it).
+
+Signing in with Google links to an existing account with the same email. If that email was never verified, its old password is removed and its sessions are signed out, because registration does not prove who owns an address. "Forgot password" sets a new one.
+
+**Password reset email** — set `FRONTEND_URL` and `MAIL_PROVIDER`:
+
+| `MAIL_PROVIDER` | Use | Also set |
+|---|---|---|
+| `log` | Local development; prints the link to the console | none |
+| `smtp` | Gmail or another SMTP server | `MAIL_USERNAME`, `MAIL_PASSWORD` (a Gmail App Password) |
+| `brevo` | Render's free plan, which blocks SMTP ports | `BREVO_API_KEY`, `MAIL_FROM` (sender verified in Brevo) |
+
+Links last 30 minutes and work once. A reset signs the user out everywhere.
+
 ## API Surface
 
-All endpoints are JWT-protected (except register/login) and strictly user-scoped at the service layer.
+All endpoints are JWT-protected (except the sign-in, registration and password reset endpoints) and strictly user-scoped at the service layer.
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /api/auth/register` · `POST /api/auth/login` · `GET /api/auth/me` |
+| Auth | `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/google` · `POST /api/auth/forgot-password` · `POST /api/auth/reset-password` · `GET /api/auth/me` |
 | Categories | CRUD `/api/categories`, reorder, nested subcategories, `/api/subcategories/{id}` |
 | 🎯 Ideal | `/api/ideal/months` (start/list/update) · `/api/ideal/transactions` CRUD · `/api/ideal/summary?month=` |
 | 💳 Actual | `/api/actual/accounts` CRUD · `/api/actual/transactions` CRUD (INCOMING/OUTGOING/TRANSFER) |
@@ -126,7 +148,7 @@ The app deploys on a **free-tier** stack:
 **Quick start:**
 
 1. Create a Neon project → copy `DB_URL`, `DB_USER`, `DB_PASSWORD`.
-2. On Render, create a Web Service from this repo (use the `render.yaml` Blueprint, or set Root Directory to `Backend/expence-tracker/expence-tracker` and pick Docker). Add env vars: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `CORS_ORIGINS`.
+2. On Render, create a Web Service from this repo (use the `render.yaml` Blueprint, or set Root Directory to `Backend/expence-tracker/expence-tracker` and pick Docker). Add env vars: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `CORS_ORIGINS`, `FRONTEND_URL`, and optionally the Google and mail variables above.
 3. On Vercel, import this repo with Root Directory `frontend`. Add env var `API_ORIGIN` = your Render URL.
 4. Update Render's `CORS_ORIGINS` to your Vercel URL.
 

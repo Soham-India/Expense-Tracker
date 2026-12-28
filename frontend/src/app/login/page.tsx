@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AuthShell } from "@/components/auth/AuthShell";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Field";
 import { toast } from "@/components/ui/toast";
@@ -102,10 +103,19 @@ export default function LoginPage() {
           error={errors.password?.message}
           {...register("password")}
         />
+        <div className="-mt-2 text-right">
+          <Link
+            href="/forgot-password"
+            className="text-sm font-medium text-brand hover:underline"
+          >
+            Forgot password?
+          </Link>
+        </div>
         <Button type="submit" size="lg" loading={isLoading} className="w-full">
           Log in
         </Button>
       </form>
+      <GoogleSignInButton />
     </AuthShell>
   );
 }

@@ -1,8 +1,13 @@
 import { apiSlice } from "@/store/api/apiSlice";
 import type {
   AuthResponse,
+  ForgotPasswordRequest,
+  GoogleAuthResponse,
+  GoogleLoginRequest,
   LoginRequest,
+  MessageResponse,
   RegisterRequest,
+  ResetPasswordRequest,
   UserResponse,
 } from "@/types/api";
 
@@ -16,6 +21,16 @@ export const authApi = apiSlice.injectEndpoints({
       query: (body) => ({ url: "auth/login", method: "POST", body }),
       invalidatesTags: ["User"],
     }),
+    googleLogin: build.mutation<GoogleAuthResponse, GoogleLoginRequest>({
+      query: (body) => ({ url: "auth/google", method: "POST", body }),
+      invalidatesTags: ["User"],
+    }),
+    forgotPassword: build.mutation<MessageResponse, ForgotPasswordRequest>({
+      query: (body) => ({ url: "auth/forgot-password", method: "POST", body }),
+    }),
+    resetPassword: build.mutation<MessageResponse, ResetPasswordRequest>({
+      query: (body) => ({ url: "auth/reset-password", method: "POST", body }),
+    }),
     me: build.query<UserResponse, void>({
       query: () => "auth/me",
       providesTags: ["User"],
@@ -23,4 +38,11 @@ export const authApi = apiSlice.injectEndpoints({
   }),
 });
 
-export const { useRegisterMutation, useLoginMutation, useMeQuery } = authApi;
+export const {
+  useRegisterMutation,
+  useLoginMutation,
+  useGoogleLoginMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
+  useMeQuery,
+} = authApi;

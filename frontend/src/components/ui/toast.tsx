@@ -28,17 +28,18 @@ export function dismissToast(id: number) {
   }
 }
 
-function push(type: ToastType, message: string) {
+function push(type: ToastType, message: string, durationMs = 5000) {
   const item: ToastItem = { id: nextId++, type, message };
   items = [...items, item];
   emit();
-  setTimeout(() => dismissToast(item.id), 5000);
+  setTimeout(() => dismissToast(item.id), durationMs);
 }
 
 export const toast = {
   success: (message: string) => push("success", message),
   error: (message: string) => push("error", message),
-  info: (message: string) => push("info", message),
+  info: (message: string, durationMs?: number) =>
+    push("info", message, durationMs),
 };
 
 function subscribe(cb: () => void) {

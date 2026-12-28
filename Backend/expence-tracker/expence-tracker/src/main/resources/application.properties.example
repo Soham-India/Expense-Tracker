@@ -22,3 +22,20 @@ JWT_EXPIRATION_MS=86400000
 
 # Comma-separated list of allowed frontend origins.
 CORS_ORIGINS=http://localhost:3000
+
+# Google sign-in: OAuth "Web application" client id. Blank = off.
+# Must equal NEXT_PUBLIC_GOOGLE_CLIENT_ID in the frontend.
+GOOGLE_CLIENT_ID=
+
+# Frontend base URL, used in password reset links.
+FRONTEND_URL=http://localhost:3000
+
+# Password reset email. Provider: log (prints to console, dev only), smtp, brevo.
+MAIL_PROVIDER=log
+# smtp with Gmail: the address plus a 16-character App Password
+# (Google Account > Security > 2-Step Verification > App passwords).
+MAIL_USERNAME=
+MAIL_PASSWORD=
+# brevo: API key plus a sender address verified in Brevo.
+BREVO_API_KEY=
+#MAIL_FROM=

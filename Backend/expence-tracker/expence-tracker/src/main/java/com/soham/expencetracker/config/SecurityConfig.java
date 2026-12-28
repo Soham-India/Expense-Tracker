@@ -54,6 +54,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/register/**",
                                          "/api/auth/login", "/api/auth/login/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/google",
+                                         "/api/auth/forgot-password",
+                                         "/api/auth/reset-password").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(this::writeUnauthorized)

@@ -26,11 +26,12 @@ public class JwtService {
         return expirationMs;
     }
 
-    public String generateToken(UUID userId, String email) {
+    public String generateToken(UUID userId, String email, int tokenVersion) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(userId.toString())
                 .claim("email", email)
+                .claim("ver", tokenVersion)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusMillis(expirationMs)))
                 .signWith(key, Jwts.SIG.HS256)
@@ -43,9 +44,12 @@ public class JwtService {
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
-        return new ParsedToken(UUID.fromString(claims.getSubject()), claims.get("email", String.class));
+        // Tokens issued before versioning carry no "ver" claim; they count as 0.
+        Integer version = claims.get("ver", Integer.class);
+        return new ParsedToken(UUID.fromString(claims.getSubject()),
+                claims.get("email", String.class), version == null ? 0 : version);
     }
 
-    public record ParsedToken(UUID userId, String email) {
+    public record ParsedToken(UUID userId, String email, int tokenVersion) {
     }
 }

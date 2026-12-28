@@ -1,5 +1,6 @@
 package com.soham.expencetracker.security;
 
+import com.soham.expencetracker.repository.UserRepository;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -23,6 +24,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtService jwtService;
+    private final UserRepository userRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -32,17 +34,26 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith(BEARER_PREFIX)) {
             try {
                 JwtService.ParsedToken parsed = jwtService.parseToken(header.substring(BEARER_PREFIX.length()));
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(
-                                new AuthenticatedUser(parsed.userId(), parsed.email()),
-                                null,
-                                List.of());
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                if (isCurrent(parsed)) {
+                    UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(
+                                    new AuthenticatedUser(parsed.userId(), parsed.email()),
+                                    null,
+                                    List.of());
+                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                }
             } catch (JwtException | IllegalArgumentException e) {
                 SecurityContextHolder.clearContext();
             }
         }
         filterChain.doFilter(request, response);
+    }
+
+    /** False once a password reset (or account deletion) has revoked the token. */
+    private boolean isCurrent(JwtService.ParsedToken parsed) {
+        return userRepository.findTokenVersionById(parsed.userId())
+                .filter(version -> version == parsed.tokenVersion())
+                .isPresent();
     }
 }

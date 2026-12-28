@@ -49,6 +49,28 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface GoogleLoginRequest {
+  credential: string; // Google ID token
+}
+
+export interface GoogleAuthResponse extends AuthResponse {
+  /** true when linking dropped a password set before the email was verified */
+  passwordRemoved: boolean;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  newPassword: string; // 8-72 chars
+}
+
+export interface MessageResponse {
+  message: string;
+}
+
 // ---------------------------------------------------------------------------
 // Categories & Subcategories (§3.2)
 // ---------------------------------------------------------------------------

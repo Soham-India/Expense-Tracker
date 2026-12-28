@@ -28,8 +28,19 @@ public class UserEntity {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(name = "password_hash", nullable = false)
+    /** Null for Google-only accounts that never set a password. */
+    @Column(name = "password_hash")
     private String passwordHash;
+
+    @Column(name = "google_sub", unique = true)
+    private String googleSub;
+
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified;
+
+    /** Embedded in JWTs; see {@link #revokeSessions()}. */
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
 
     @Column(name = "display_name", nullable = false)
     private String displayName;
@@ -39,6 +50,11 @@ public class UserEntity {
 
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
+
+    /** Invalidates every JWT issued so far for this user. */
+    public void revokeSessions() {
+        tokenVersion++;
+    }
 
     @PrePersist
     void onCreate() {
