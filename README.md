@@ -20,34 +20,39 @@ A personal finance platform built around **three deliberately independent financ
 
 ## Tech Stack
 
-**Backend** (this repo): Java 21 · Spring Boot 4.1 (Web MVC, Security, Data JPA/Hibernate 7, Validation, Flyway) · PostgreSQL 18 · JJWT 0.12.6 (HS256) · Lombok · JUnit 5 + Mockito
+**Backend**: Java 21 · Spring Boot 4.1.1 (Web MVC, Security, Data JPA/Hibernate 7, Validation, Flyway) · PostgreSQL 18 (`V1`–`V5`) · JJWT 0.12.6 (HS256) · Google OAuth + Brevo/SMTP password reset · Lombok · JUnit 5 + Mockito + Testcontainers (PostgreSQL)
 
-**Planned frontend**: Next.js + React + TypeScript + Tailwind CSS + Redux Toolkit/RTK Query + Recharts (not started yet).
+**Frontend**: Next.js 16 (App Router) · React 19 · TypeScript 5 · Tailwind CSS 4 · Redux Toolkit + RTK Query · React Hook Form · Zod · Recharts · Decimal.js · Vitest + React Testing Library + Playwright
 
 ## Project Structure
 
 ```
-Backend/expence-tracker/expence-tracker/
-├── src/main/java/com/soham/expencetracker/
-│   ├── config/        # Security filter chain, CORS
-│   ├── security/      # JWT issue/verify, auth filter, principal
-│   ├── controller/    # REST endpoints (auth, categories, ideal, actual,
-│   │                  # splits, reports, dashboard, comparison, recurring)
-│   ├── dto/           # Request/response contracts (Jakarta Validation)
-│   ├── entity/        # JPA domain mapping (PG native enums via NAMED_ENUM)
-│   ├── repository/    # Spring Data JPA
-│   ├── service/       # Business rules, split algorithms, balance derivation
-│   ├── report/        # Domain-owned weekly/monthly report engines (§14–§20)
-│   └── exception/     # Centralized REST error envelope
-└── src/main/resources/
-    ├── application.properties          # Placeholders only — safe to commit
-    ├── application.properties.example  # Template for local secrets
-    └── db/migration/                   # Flyway migrations
+├── .github/workflows/ci.yml                 # CI: backend unit+Testcontainers IT, Docker build, frontend checks, Playwright E2E
+├── render.yaml                              # Render Docker web service Blueprint (/api/health/live)
+├── Backend/expence-tracker/expence-tracker/
+│   ├── Dockerfile                           # Multi-stage Java 21 build (runs ./mvnw clean package -B)
+│   └── src/main/
+│       ├── java/com/soham/expensetracker/
+│       │   ├── config/                      # Security filter chain, CORS, IdempotencyFilter, keep-alive
+│       │   ├── security/                    # JWT issue/verify (token_version checked), auth filter, principal
+│       │   ├── controller/                  # auth, export, health, categories, ideal, actual, splits, reports, dashboard, comparison, recurring
+│       │   ├── dto/                         # Request/response contracts (Jakarta Validation + optimistic @Version)
+│       │   ├── entity/                      # JPA domain mapping (PG native enums via NAMED_ENUM, @Version)
+│       │   ├── repository/                  # Spring Data JPA (@EntityGraph + grouped SQL aggregations)
+│       │   ├── service/                     # Business rules, split algorithms, balance derivation, AccountLifecycleService, DataExportService
+│       │   ├── report/                      # Domain-owned weekly/monthly report engines (§14–§20)
+│       │   ├── util/                        # Shared PeriodParser helpers
+│       │   └── exception/                   # Centralized REST error envelope (incl. 409 Conflict / OptimisticLock)
+│       └── resources/
+│           ├── application.properties         # Placeholders only — safe to commit
+│           ├── application.properties.example # Template for local secrets
+│           └── db/migration/                # Flyway V1–V5 migrations
+└── frontend/                                # Next.js 16 App Router app (src/app, src/features, src/store, src/components, e2e/)
 ```
 
 ## Getting Started
 
-**Prerequisites**: Java 21+ · PostgreSQL 14+ (18 tested) · Maven wrapper included
+**Prerequisites**: Java 21+ · Node.js 22+ · PostgreSQL 15+ (18 tested; `pg_trgm` unnecessary, composite FKs require PG 15+) · Maven wrapper included · Docker (optional locally for running Testcontainers directly; CI runs Testcontainers automatically)
 
 1. **Configure secrets** (never commit them):
 
@@ -59,24 +64,40 @@ Backend/expence-tracker/expence-tracker/
 
    `application-local.properties` is git-ignored. Values can also come from plain environment variables (`DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `CORS_ORIGINS`).
 
-2. **Create the database**:
+2. **Create the database (UTF-8 encoding)**:
 
    ```sql
-   CREATE DATABASE expense_tracker;
+   CREATE DATABASE expense_tracker
+     WITH TEMPLATE template0 ENCODING 'UTF8' LC_COLLATE='C' LC_CTYPE='C';
    ```
 
-   Flyway applies the migrations automatically on first boot (14 tables, 9 PG enums, settlement ledger view).
+   Flyway applies `V1`–`V5` automatically on first boot (16 tables, 8 PostgreSQL enums, composite ownership FKs, optimistic-locking `version` columns, and `idempotency_keys`).
 
-3. **Run**:
+3. **Run backend & frontend**:
 
    ```powershell
+   # Backend
    .\mvnw.cmd spring-boot:run
+
+   # Frontend (new terminal, from frontend/)
+   npm ci
+   npm run dev
    ```
 
 4. **Test**:
 
    ```powershell
+   # Backend unit tests
    .\mvnw.cmd test
+
+   # Backend unit + PostgreSQL integration suite (*IT via Testcontainers, or pass -Dtest.db.url=...)
+   .\mvnw.cmd verify
+
+   # Frontend unit/component tests, typecheck, lint, & E2E (from frontend/)
+   npm test
+   npm run typecheck
+   npm run lint
+   npm run test:e2e
    ```
 
 On first registration the app seeds default categories (Food/Travel/Shopping/Bills/Entertainment/Other), the user's self `Person` record, and is ready for all three systems immediately.
@@ -109,7 +130,7 @@ All endpoints are JWT-protected (except the sign-in, registration and password r
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/google` · `POST /api/auth/forgot-password` · `POST /api/auth/reset-password` · `GET /api/auth/me` |
+| Auth & Lifecycle | `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/google` · `POST /api/auth/forgot-password` · `POST /api/auth/reset-password` · `GET /api/auth/me` · `DELETE /api/auth/me` |
 | Categories | CRUD `/api/categories`, reorder, nested subcategories, `/api/subcategories/{id}` |
 | 🎯 Ideal | `/api/ideal/months` (start/list/update) · `/api/ideal/transactions` CRUD · `/api/ideal/summary?month=` |
 | 💳 Actual | `/api/actual/accounts` CRUD · `/api/actual/transactions` CRUD (INCOMING/OUTGOING/TRANSFER) |
@@ -118,11 +139,14 @@ All endpoints are JWT-protected (except the sign-in, registration and password r
 | Dashboard | `GET /api/dashboard?month=` — three-system snapshot + recents + empty-state hints |
 | Comparison | `GET /api/comparison?month=` — neutral Ideal-vs-Actual rows |
 | Recurring | `/api/recurring` CRUD · `GET /prepare?month=` · `POST /{id}/confirm` |
+| Export & Health | `GET /api/export/csv` (UTF-8 BOM RFC-4180 formula-safe CSV) · `GET /api/health` and `GET /api/health/live` (process only, for Render) · `GET /api/health/ready` (checks PostgreSQL, `503` on outage; point an external uptime monitor here) |
 
-Error responses use a consistent envelope: `{status, message, timestamp, fieldErrors?}`.
+Error responses use a consistent envelope: `{status, message, timestamp, fieldErrors?}`. Mutable resources include a `version` field (`@Version` optimistic locking returning **409 Conflict** on concurrent stale edits), and `POST` create endpoints honor the `Idempotency-Key` header.
 
 ## Notable Engineering Details
 
+- **Database integrity (`V3`–`V5`)**: composite ownership foreign keys (`(user_id, ...)` and `(category_id, subcategory_id)`) prevent cross-user associations directly at the PostgreSQL layer, while redundant single-column indexes backed by unique constraints were replaced with missing foreign-key indexes.
+- **Query efficiency**: account balance derivation runs in a single grouped native aggregation (`summarizeAccountMovements`), split participant reads scope by relevant expense IDs (`findBySplitExpenseIdIn`), and hot entity lists use `@EntityGraph` + batch fetching (`default_batch_fetch_size=25`).
 - **Split math**: cent remainders distributed by largest-remainder method; ledger derived at read time via greedy largest-debtor→largest-creditor pairing over `net = paid − share` (§7.6).
 - **Balances**: pairwise signed debt matrix; settlements subtract as stated and may flip a pair's direction.
 - **Reports**: derived at query time only; projections never mutate records; highest/lowest-day and most-frequent ties broken alphabetically (§15).
@@ -132,8 +156,9 @@ Error responses use a consistent envelope: `{status, message, timestamp, fieldEr
 
 ## Verification
 
-- 71 unit tests (algorithms, guards, money math, tie-breaks, zero-safety)
-- Every domain exercised end-to-end against a real PostgreSQL 18 instance (auth flows, budget math incl. over-budget, transfer shape rules, split/settlement lifecycle, all six report engines numerically verified)
+- **Backend unit suite (`./mvnw.cmd test`)**: JUnit 5 + Mockito tests covering money math, split algorithms, period parsing, guards, CSV formula safety, health readiness probes, and domain services.
+- **Backend integration suite (`./mvnw.cmd verify`)**: `*IT` tests against PostgreSQL 18 (Testcontainers in CI or `-Dtest.db.url=...` override) verifying Flyway `V1`–`V5` schema & composite ownership FKs, Hibernate SQL query bounds, optimistic locking `409`, idempotency keys, CSV isolation, and full-account deletion.
+- **Frontend unit & E2E (`frontend/`)**: Vitest + React Testing Library tests, `tsc --noEmit`, ESLint, `next build`, and Playwright end-to-end flow (register → Actual account → Ideal month → Settings CSV export → account deletion).
 
 ## Deployment
 
@@ -156,10 +181,10 @@ See `render.yaml` at the repo root for the full Render Blueprint spec.
 
 ## Roadmap
 
-- [x] Schema, auth, categories, Ideal, Actual, Splits, Reports, Dashboard, Comparison, Recurring
-- [x] Next.js frontend
+- [x] Schema (`V1`–`V5`), auth (+ Google OAuth & reset), categories, Ideal, Actual, Splits, Reports, Dashboard, Comparison, Recurring, Export, Account Deletion
+- [x] Next.js 16 frontend (plus Vitest & Playwright E2E)
 - [x] Docker packaging & deployment (Vercel / Render / managed PostgreSQL)
-- [ ] CI/CD pipeline (GitHub Actions)
+- [x] CI/CD pipeline (GitHub Actions `.github/workflows/ci.yml`)
 
 ## Security
 

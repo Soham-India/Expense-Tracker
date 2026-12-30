@@ -11,6 +11,7 @@ import { useStartIdealMonthMutation } from "@/features/ideal/idealApi";
 import { getApiError } from "@/lib/apiError";
 import { currentMonthStr, isValidMonthString } from "@/lib/dates";
 import { money } from "@/lib/money";
+import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { closeStartMonth } from "@/store/slices/uiSlice";
 
@@ -50,6 +51,7 @@ export function StartMonthDialog() {
 
 function StartMonthFormBody({ onClose }: { onClose: () => void }) {
   const [startMonth, { isLoading }] = useStartIdealMonthMutation();
+  const { keyFor, resetKey } = useIdempotencyKey();
 
   const {
     register,
@@ -68,10 +70,15 @@ function StartMonthFormBody({ onClose }: { onClose: () => void }) {
 
   async function onSubmit(values: Values) {
     try {
-      const res = await startMonth({
+      const data = {
         month: values.month,
         startingIncoming: money(values.startingIncoming).toNumber(),
+      };
+      const res = await startMonth({
+        data,
+        idempotencyKey: keyFor(data),
       }).unwrap();
+      resetKey();
       toast.success(`Ideal month ${res.month} started`);
       onClose();
     } catch (err) {

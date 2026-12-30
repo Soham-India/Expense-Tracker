@@ -18,6 +18,7 @@ import {
 import { getApiError } from "@/lib/apiError";
 import { todayStr } from "@/lib/dates";
 import { money } from "@/lib/money";
+import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
 import { amountSchema, blankToUndefined, dateSchema } from "@/lib/validation";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { closeQuickAdd } from "@/store/slices/uiSlice";
@@ -58,6 +59,7 @@ export function SplitExpenseForm() {
   } = useGetPeopleQuery();
   const { data: groups = [] } = useGetGroupsQuery();
   const [addExpense, { isLoading }] = useAddSplitExpenseMutation();
+  const { keyFor, resetKey } = useIdempotencyKey();
 
   const activePeople = useMemo(
     () =>
@@ -132,19 +134,21 @@ export function SplitExpenseForm() {
     if (!self) return;
     const total = money(values.totalAmount);
     try {
-      await addExpense({
+      const data = {
         groupId: blankToUndefined(values.groupId),
         createdByPersonId: self.id,
         description: blankToUndefined(values.description),
         totalAmount: total.toNumber(),
-        splitMethod: "EQUAL",
+        splitMethod: "EQUAL" as const,
         date: values.date,
         participants: values.participants.map((personId) => ({
           personId,
           paidAmount:
             personId === values.payerId ? total.toNumber() : 0,
         })),
-      }).unwrap();
+      };
+      await addExpense({ data, idempotencyKey: keyFor(data) }).unwrap();
+      resetKey();
       toast.success("Split expense added");
       dispatch(closeQuickAdd());
     } catch (err) {

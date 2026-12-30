@@ -2,6 +2,7 @@
 
 import { SettingsIcon } from "@/components/icons";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { AccountDataSection } from "@/features/settings/AccountDataSection";
 import { CategoriesManager } from "@/features/settings/CategoriesManager";
 import { RecurringManager } from "@/features/settings/RecurringManager";
 import { ThemePicker } from "@/features/settings/ThemePicker";
@@ -18,6 +19,7 @@ export default function SettingsPage() {
         <ThemePicker />
         <CategoriesManager />
         <RecurringManager />
+        <AccountDataSection />
       </div>
     </>
   );

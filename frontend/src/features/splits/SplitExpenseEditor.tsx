@@ -19,6 +19,7 @@ import {
 import { getApiError } from "@/lib/apiError";
 import { todayStr } from "@/lib/dates";
 import { money, moneyOrZero } from "@/lib/money";
+import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
 import { amountSchema, blankToUndefined, dateSchema } from "@/lib/validation";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { closeQuickAdd } from "@/store/slices/uiSlice";
@@ -134,6 +135,7 @@ export function SplitExpenseEditor({
   const [addExpense, { isLoading: adding }] = useAddSplitExpenseMutation();
   const [updateExpense, { isLoading: updating }] =
     useUpdateSplitExpenseMutation();
+  const { keyFor, resetKey } = useIdempotencyKey();
   const isLoading = adding || updating;
 
   const activePeople = useMemo(
@@ -275,13 +277,15 @@ export function SplitExpenseEditor({
       splitMethod: values.splitMethod,
       date: values.date,
       participants,
+      version: expense?.version,
     };
     try {
       if (expense) {
         await updateExpense({ id: expense.id, body }).unwrap();
         toast.success("Split expense updated");
       } else {
-        await addExpense(body).unwrap();
+        await addExpense({ data: body, idempotencyKey: keyFor(body) }).unwrap();
+        resetKey();
         toast.success("Split expense added");
       }
       handleSuccess();
