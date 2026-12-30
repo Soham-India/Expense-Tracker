@@ -1,9 +1,11 @@
 package com.soham.expensetracker.service;
 
+import com.soham.expensetracker.dto.ActualTransactionRequest;
+import com.soham.expensetracker.dto.ActualTransactionResponse;
 import com.soham.expensetracker.dto.ConfirmRecurringRequest;
 import com.soham.expensetracker.dto.CreateRecurringRequest;
 import com.soham.expensetracker.dto.IdealTransactionRequest;
-import com.soham.expensetracker.dto.ActualTransactionRequest;
+import com.soham.expensetracker.dto.IdealTransactionResponse;
 import com.soham.expensetracker.dto.PrepareRecurringResponse;
 import com.soham.expensetracker.dto.RecurringEntryResponse;
 import com.soham.expensetracker.dto.UpdateRecurringRequest;
@@ -12,15 +14,18 @@ import com.soham.expensetracker.entity.ActualTxnType;
 import com.soham.expensetracker.entity.CategoryEntity;
 import com.soham.expensetracker.entity.CategoryScope;
 import com.soham.expensetracker.entity.IdealTxnType;
+import com.soham.expensetracker.entity.RecurringConfirmationEntity;
 import com.soham.expensetracker.entity.RecurringDomain;
 import com.soham.expensetracker.entity.RecurringEntryEntity;
 import com.soham.expensetracker.entity.SubcategoryEntity;
-import com.soham.expensetracker.entity.UserEntity;
 import com.soham.expensetracker.exception.DuplicateResourceException;
 import com.soham.expensetracker.exception.InvalidRequestException;
 import com.soham.expensetracker.exception.ResourceNotFoundException;
 import com.soham.expensetracker.repository.AccountRepository;
+import com.soham.expensetracker.repository.ActualTransactionRepository;
 import com.soham.expensetracker.repository.CategoryRepository;
+import com.soham.expensetracker.repository.IdealTransactionRepository;
+import com.soham.expensetracker.repository.RecurringConfirmationRepository;
 import com.soham.expensetracker.repository.RecurringEntryRepository;
 import com.soham.expensetracker.repository.SubcategoryRepository;
 import com.soham.expensetracker.repository.UserRepository;
@@ -48,10 +53,14 @@ public class RecurringService {
     private static final Set<String> VALID_TYPES = Set.of("INCOMING", "OUTGOING");
 
     private final RecurringEntryRepository recurringEntryRepository;
+    private final RecurringConfirmationRepository recurringConfirmationRepository;
     private final CategoryRepository categoryRepository;
     private final SubcategoryRepository subcategoryRepository;
     private final AccountRepository accountRepository;
+    private final IdealTransactionRepository idealTransactionRepository;
+    private final ActualTransactionRepository actualTransactionRepository;
     private final UserRepository userRepository;
+    private final UserTimeService userTimeService;
     private final IdealService idealService;
     private final ActualService actualService;
 
@@ -102,10 +111,13 @@ public class RecurringService {
      */
     @Transactional(readOnly = true)
     public PrepareRecurringResponse prepare(UUID userId, String monthStr) {
-        YearMonth month = PeriodParser.parseOptionalMonth(monthStr);
+        YearMonth month = PeriodParser.parseOptionalMonth(monthStr, () -> userTimeService.currentMonthFor(userId));
+        LocalDate monthStart = month.atDay(1);
         Set<String> startedIdealMonths = idealService.listMonths(userId).stream()
                 .map(m -> m.month())
                 .collect(java.util.stream.Collectors.toSet());
+        Set<UUID> confirmedTemplateIds = recurringConfirmationRepository
+                .findConfirmedTemplateIdsForMonth(userId, monthStart);
         List<RecurringEntryEntity> templates =
                 recurringEntryRepository.findByUserIdAndActiveTrueOrderByCreatedAtDesc(userId);
         List<PrepareRecurringResponse.PreparedTemplate> prepared = templates.stream()
@@ -124,7 +136,7 @@ public class RecurringService {
                             template.getAmount(),
                             template.getDayOfMonth(),
                             targetDate,
-                            isConfirmedFor(template, month),
+                            confirmedTemplateIds.contains(template.getId()),
                             blockReason);
                 })
                 .toList();
@@ -134,23 +146,33 @@ public class RecurringService {
     /**
      * Explicit confirmation creates the real entry by delegating to the
      * domain services (so all money-movement validation applies at confirm
-     * time, including category scope). Double confirmation is rejected.
+     * time, including category scope). Locks the template row and inserts a
+     * unique confirmation record linked to the created transaction so
+     * non-sequential confirmations and concurrent clicks cannot double-post
+     * (M2), and deleting the entry reopens the month (M14).
      */
     @Transactional
     public RecurringEntryResponse confirm(UUID userId, UUID templateId, ConfirmRecurringRequest request) {
-        RecurringEntryEntity template = getOwned(userId, templateId);
+        RecurringEntryEntity template = recurringEntryRepository.findLockedByUserIdAndId(userId, templateId)
+                .orElseThrow(() -> new ResourceNotFoundException("Recurring template not found"));
         if (!template.isActive()) {
             throw new InvalidRequestException("This template is paused — activate it before confirming");
         }
         YearMonth month = PeriodParser.parseRequiredMonth(request.month());
-        if (isConfirmedFor(template, month)) {
+        LocalDate monthStart = month.atDay(1);
+        if (recurringConfirmationRepository.existsByRecurringEntryIdAndConfirmedMonth(templateId, monthStart)) {
             throw new DuplicateResourceException(
                     "Template was already confirmed for " + month);
         }
         LocalDate targetDate = clampToMonth(template.getDayOfMonth(), month);
 
+        RecurringConfirmationEntity confirmation = new RecurringConfirmationEntity();
+        confirmation.setUser(userRepository.getReferenceById(userId));
+        confirmation.setRecurringEntry(template);
+        confirmation.setConfirmedMonth(monthStart);
+
         if (template.getDomain() == RecurringDomain.IDEAL) {
-            idealService.addTransaction(userId, new IdealTransactionRequest(
+            IdealTransactionResponse created = idealService.addTransaction(userId, new IdealTransactionRequest(
                     IdealTxnType.valueOf(template.getType()),
                     template.getAmount(),
                     categoryId(template),
@@ -158,10 +180,13 @@ public class RecurringService {
                     template.getDescription(),
                     targetDate,
                     "Recurring template"));
-            return markConfirmed(template, month);
+            if (created != null && created.id() != null) {
+                confirmation.setIdealTransaction(idealTransactionRepository.getReferenceById(created.id()));
+            }
+            return markConfirmed(template, monthStart, confirmation);
         }
 
-        actualService.addTransaction(userId, new ActualTransactionRequest(
+        ActualTransactionResponse created = actualService.addTransaction(userId, new ActualTransactionRequest(
                 ActualTxnType.valueOf(template.getType()),
                 template.getAmount(),
                 categoryId(template),
@@ -172,12 +197,21 @@ public class RecurringService {
                 template.getDescription(),
                 targetDate,
                 "Recurring template"));
-        return markConfirmed(template, month);
+        if (created != null && created.id() != null) {
+            confirmation.setActualTransaction(actualTransactionRepository.getReferenceById(created.id()));
+        }
+        return markConfirmed(template, monthStart, confirmation);
     }
 
     /** Flushed so the response carries the version the next edit must send. */
-    private RecurringEntryResponse markConfirmed(RecurringEntryEntity template, YearMonth month) {
-        template.setLastConfirmedMonth(month.atDay(1));
+    private RecurringEntryResponse markConfirmed(RecurringEntryEntity template,
+                                                 LocalDate monthStart,
+                                                 RecurringConfirmationEntity confirmation) {
+        recurringConfirmationRepository.saveAndFlush(confirmation);
+        if (template.getLastConfirmedMonth() == null
+                || monthStart.isAfter(template.getLastConfirmedMonth())) {
+            template.setLastConfirmedMonth(monthStart);
+        }
         recurringEntryRepository.flush();
         return toResponse(template);
     }
@@ -246,11 +280,6 @@ public class RecurringService {
 
     private LocalDate clampToMonth(short dayOfMonth, YearMonth month) {
         return month.atDay(Math.min(dayOfMonth, month.lengthOfMonth()));
-    }
-
-    private boolean isConfirmedFor(RecurringEntryEntity template, YearMonth month) {
-        return template.getLastConfirmedMonth() != null
-                && YearMonth.from(template.getLastConfirmedMonth()).equals(month);
     }
 
     private RecurringEntryEntity getOwned(UUID userId, UUID templateId) {

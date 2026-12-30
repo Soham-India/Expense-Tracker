@@ -23,6 +23,7 @@ import {
   withSharePercents,
 } from "@/features/reports/ReportShared";
 import { cn } from "@/lib/cn";
+import { formatDateLabel } from "@/lib/dates";
 import { formatMoney, formatMoneySigned } from "@/lib/money";
 
 export function ActualMonthlyReport({ month }: { month: string }) {
@@ -143,7 +144,12 @@ export function ActualMonthlyReport({ month }: { month: string }) {
         </ChartFrame>
       </div>
 
-      <ChartFrame title="Accounts">
+      <ChartFrame
+        title="Accounts"
+        subtitle={
+          data.balanceAsOf ? `Balances as of ${formatDateLabel(data.balanceAsOf)}` : undefined
+        }
+      >
         {data.accountAnalysis.length === 0 ? (
           <p className="rounded-xl bg-slate-50 dark:bg-slate-950 px-3 py-4 text-center text-xs text-slate-400 dark:text-slate-500">
             No accounts - transactions work without them.
@@ -212,7 +218,7 @@ export function ActualMonthlyReport({ month }: { month: string }) {
             color={CHART_COLORS.slate}
           />
         </ChartFrame>
-        <ChartFrame title="By payment method">
+        <ChartFrame title="By payment method" subtitle="Outgoing">
           <PercentBars
             items={withSharePercents(
               data.paymentMethodAnalysis.map((p) => ({
@@ -259,7 +265,16 @@ export function ActualMonthlyReport({ month }: { month: string }) {
           />
         </ChartFrame>
         <div className="space-y-4">
-          <ChartFrame title="Previous month" subtitle="Neutral numbers">
+          <ChartFrame
+            title="Previous month"
+            subtitle={
+              data.previousMonthComparison.monthToDate
+                ? `Month to date (first ${data.previousMonthComparison.comparedDays} day${
+                    data.previousMonthComparison.comparedDays === 1 ? "" : "s"
+                  })`
+                : "Full month comparison"
+            }
+          >
             <dl className="space-y-1.5 text-sm">
               <ReportRow
                 label="Previous month"
@@ -273,6 +288,12 @@ export function ActualMonthlyReport({ month }: { month: string }) {
                 label="Money out"
                 value={formatMoney(data.previousMonthComparison.previousOut)}
               />
+              {data.previousMonthComparison.outDelta !== null ? (
+                <ReportRow
+                  label="Outflow difference"
+                  value={formatMoneySigned(data.previousMonthComparison.outDelta)}
+                />
+              ) : null}
             </dl>
           </ChartFrame>
           <AnalysisPanel title="Key insights">

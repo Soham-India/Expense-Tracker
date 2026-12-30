@@ -15,6 +15,7 @@ import {
   HighLow,
   ReportLoading,
 } from "@/features/reports/ReportShared";
+import { formatMonthLabel } from "@/lib/dates";
 import { formatMoney, formatPercent } from "@/lib/money";
 
 export function IdealWeeklyReport({ refDate }: { refDate: string }) {
@@ -30,6 +31,7 @@ export function IdealWeeklyReport({ refDate }: { refDate: string }) {
   if (isError || !data) return <ErrorPanel error={error} onRetry={refetch} />;
 
   const weekLabel = `${format(parseISO(data.weekStart), "d MMM")} – ${format(parseISO(data.weekEnd), "d MMM yyyy")}`;
+  const budgetMonthLabel = formatMonthLabel(data.budgetMonth ?? refDate.slice(0, 7));
 
   return (
     <div className="space-y-4">
@@ -38,11 +40,11 @@ export function IdealWeeklyReport({ refDate }: { refDate: string }) {
         <Stat label="Ideal Incoming" value={formatMoney(data.idealIncoming)} />
         <Stat label="Ideal Outgoing" value={formatMoney(data.idealOutgoing)} />
         <Stat
-          label="Month Budget Used"
+          label={`Budget Used (${budgetMonthLabel})`}
           value={formatPercent(data.monthBudgetUsedPercent)}
         />
         <Stat
-          label="Month Budget Remaining"
+          label={`Budget Remaining (${budgetMonthLabel})`}
           value={
             data.monthBudgetRemaining < 0
               ? `Over Budget ${formatMoney(-data.monthBudgetRemaining)}`

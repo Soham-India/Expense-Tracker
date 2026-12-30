@@ -16,6 +16,7 @@ import {
   shortMonthLabel,
 } from "@/features/reports/ReportShared";
 import { cn } from "@/lib/cn";
+import { formatDateLabel } from "@/lib/dates";
 import { formatMoney, formatMoneySigned, formatPercent } from "@/lib/money";
 
 export function SplitsMonthlyReport({ month }: { month: string }) {
@@ -30,10 +31,12 @@ export function SplitsMonthlyReport({ month }: { month: string }) {
   if (isFetching) return <ReportLoading rows={2} />;
   if (isError || !data) return <ErrorPanel error={error} onRetry={refetch} />;
 
+  const asOfLabel = data.balanceAsOf ? `as of ${formatDateLabel(data.balanceAsOf)}` : "as of period end";
+
   return (
     <div className="space-y-4">
       <p className="text-xs text-slate-400 dark:text-slate-500">
-        {format(parseISO(`${data.month}-01`), "MMMM yyyy")}
+        {format(parseISO(`${data.month}-01`), "MMMM yyyy")} · balances {asOfLabel}
       </p>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -41,31 +44,35 @@ export function SplitsMonthlyReport({ month }: { month: string }) {
           label="You Owe"
           value={formatMoney(data.moneyYouOwe)}
           tone={data.moneyYouOwe > 0 ? "negative" : "muted"}
+          caption={asOfLabel}
         />
         <Stat
           label="Owed To You"
           value={formatMoney(data.moneyOwedToYou)}
           tone={data.moneyOwedToYou > 0 ? "positive" : "muted"}
+          caption={asOfLabel}
         />
         <Stat
           label="Net Balance"
           value={formatMoneySigned(data.netBalance)}
           tone={data.netBalance < 0 ? "negative" : "positive"}
+          caption={asOfLabel}
         />
         <Stat
-          label="You fronted (lifetime)"
+          label="You fronted"
           value={formatMoney(data.moneyYouFronted)}
-          caption="gross, before settlements"
+          caption={`gross before settlements · ${asOfLabel}`}
         />
         <Stat
-          label="Fronted for you (lifetime)"
+          label="Fronted for you"
           value={formatMoney(data.moneyFrontedForYou)}
-          caption="gross, before settlements"
+          caption={`gross before settlements · ${asOfLabel}`}
         />
         <Stat
           label="Settlement rate"
           value={formatPercent(data.settlementRatePercent)}
           tone={data.settlementRatePercent === null ? "muted" : "default"}
+          caption={asOfLabel}
         />
       </div>
 
@@ -108,7 +115,7 @@ export function SplitsMonthlyReport({ month }: { month: string }) {
       </ChartFrame>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartFrame title="Per person">
+        <ChartFrame title="Per person" subtitle={asOfLabel}>
           {data.personBreakdown.length === 0 ? (
             <p className="rounded-xl bg-slate-50 dark:bg-slate-950 px-3 py-4 text-center text-xs text-slate-400 dark:text-slate-500">
               No shared activity.
@@ -133,7 +140,11 @@ export function SplitsMonthlyReport({ month }: { month: string }) {
                           : "text-slate-400 dark:text-slate-500",
                     )}
                   >
-                    {formatMoneySigned(p.netWithMe)}
+                    {p.netWithMe > 0
+                      ? `owes you ${formatMoney(p.netWithMe)}`
+                      : p.netWithMe < 0
+                        ? `you owe ${formatMoney(-p.netWithMe)}`
+                        : "settled"}
                   </span>
                 </li>
               ))}

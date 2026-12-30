@@ -204,27 +204,41 @@ export function IdealMonthlyReport({ month }: { month: string }) {
                 ? "Month-end outgoing (full month)"
                 : "Projected month-end outgoing"}
             </p>
-            <p className="mt-0.5 text-lg font-bold tabular-nums">
-              {formatMoney(data.projection.projectedMonthEndOutgoing)}
-            </p>
-            {!data.projection.isFullMonthActual ? (
-              <p className="text-xs text-amber-700 dark:text-amber-300">
-                A projection, not a recorded value.
+            {data.projection.projectedMonthEndOutgoing === null ? (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Hidden early in the month — projection appears from day 4 once enough pace data exists.
               </p>
-            ) : null}
+            ) : (
+              <>
+                <p className="mt-0.5 text-lg font-bold tabular-nums">
+                  {formatMoney(data.projection.projectedMonthEndOutgoing)}
+                </p>
+                {!data.projection.isFullMonthActual ? (
+                  <p className="text-xs text-amber-700 dark:text-amber-300">
+                    A projection from repeated spending so far. One-off bills and planned entries count once.
+                  </p>
+                ) : null}
+              </>
+            )}
           </div>
         </div>
       </AnalysisPanel>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartFrame title="Previous month comparison" subtitle="Neutral numbers, no verdict">
+        <ChartFrame title="Previous month comparison" subtitle={
+            data.previousMonthComparison.monthToDate
+              ? `Outgoing for the first ${data.previousMonthComparison.comparedDays} day${
+                  data.previousMonthComparison.comparedDays === 1 ? "" : "s"
+                } of each month`
+              : "Full month comparison"
+          }>
           <dl className="space-y-1.5 text-sm">
             <ReportRow
               label="Previous month"
               value={data.previousMonthComparison.previousMonth}
             />
             <ReportRow
-              label="Previous incoming"
+              label="Previous incoming (full month)"
               value={formatMoney(data.previousMonthComparison.previousIncoming)}
             />
             <ReportRow

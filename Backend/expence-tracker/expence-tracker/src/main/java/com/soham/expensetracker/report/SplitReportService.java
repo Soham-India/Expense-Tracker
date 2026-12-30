@@ -12,12 +12,14 @@ import com.soham.expensetracker.repository.SplitExpenseRepository;
 import com.soham.expensetracker.repository.SplitParticipantRepository;
 import com.soham.expensetracker.service.SplitAlgorithms;
 import com.soham.expensetracker.service.SplitService;
+import com.soham.expensetracker.service.UserTimeService;
 import com.soham.expensetracker.util.PeriodParser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -42,10 +44,13 @@ public class SplitReportService {
     private final SplitExpenseRepository expenseRepository;
     private final SplitParticipantRepository participantRepository;
     private final SettlementRepository settlementRepository;
+    private final UserTimeService userTimeService;
 
     @Transactional(readOnly = true)
     public SplitWeeklyReport weekly(UUID userId, String ref) {
-        ReportPeriod week = ReportPeriod.weekly(PeriodParser.parseReportDateRef(ref));
+        LocalDate today = userTimeService.todayFor(userId);
+        ReportPeriod week = ReportPeriod.weekly(PeriodParser.parseReportDateRef(ref, () -> today));
+        LocalDate asOf = week.end().isAfter(today) ? today : week.end();
         List<SplitExpenseEntity> expenses = expenseRepository
                 .findByUserIdAndExpenseDateBetweenOrderByExpenseDateDescIdDesc(
                         userId, week.start(), week.end());
@@ -66,11 +71,13 @@ public class SplitReportService {
                 .map(SettlementEntity::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BalancesResponse balances = splitService.balances(userId);
+        // M11: compute balances as of period end (capped at today)
+        BalancesResponse balances = splitService.balancesAsOf(userId, asOf);
 
         return new SplitWeeklyReport(
                 week.start(),
                 week.end(),
+                asOf,
                 expenses.size(),
                 newTotal,
                 settlements.size(),
@@ -79,23 +86,27 @@ public class SplitReportService {
                 balances.youOwe(),
                 balances.owedToYou(),
                 balances.netBalance(),
+                // M3: negate so positive = owed to you, negative = you owe them
                 balances.people().stream()
                         .map(p -> new SplitWeeklyReport.PersonStanding(p.personId(), p.personName(),
-                                p.amount()))
+                                p.amount().negate()))
                         .toList());
     }
 
     @Transactional(readOnly = true)
     public SplitMonthlyReport monthly(UUID userId, String ref) {
-        YearMonth month = PeriodParser.parseReportMonthRef(ref);
+        LocalDate today = userTimeService.todayFor(userId);
+        YearMonth month = PeriodParser.parseReportMonthRef(ref, YearMonth.from(today));
         ReportPeriod period = ReportPeriod.monthly(month.atDay(1));
+        LocalDate asOf = period.end().isAfter(today) ? today : period.end();
         YearMonth prev = month.minusMonths(1);
         ReportPeriod prevPeriod = ReportPeriod.monthly(prev.atDay(1));
         YearMonth startMonth = month.minusMonths(5);
         ReportPeriod span = ReportPeriod.monthly(startMonth.atDay(1));
 
         PersonEntity self = selfPerson(userId);
-        BalancesResponse balances = splitService.balances(userId);
+        // M11: balances and cumulative figures computed as of period end (capped at today)
+        BalancesResponse balances = splitService.balancesAsOf(userId, asOf);
 
         List<SplitExpenseEntity> windowExpenses = expenseRepository
                 .findByUserIdAndExpenseDateBetweenOrderByExpenseDateDescIdDesc(
@@ -110,7 +121,7 @@ public class SplitReportService {
         Map<UUID, List<SplitParticipantEntity>> participantsByExpense = participantsForExpenses(
                 windowExpenses.stream().map(SplitExpenseEntity::getId).toList());
 
-        Fronted fronted = frontedTotals(userId, self.getId());
+        Fronted fronted = frontedTotals(userId, self.getId(), asOf);
 
         BigDecimal monthExpenseTotal = monthExpenses.stream()
                 .map(SplitExpenseEntity::getTotalAmount)
@@ -134,15 +145,16 @@ public class SplitReportService {
         List<SplitMonthlyReport.GroupBreakdown> groupBreakdown = groupBreakdown(
                 monthExpenses, participantsByExpense, self.getId());
 
-        BigDecimal settledLifetime = settlementRepository.sumAmountPaidByPerson(userId, self.getId());
-        BigDecimal settlementRate = ReportMath.pct(settledLifetime,
-                settledLifetime.add(balances.youOwe()));
+        BigDecimal settledUpTo = settlementRepository.sumAmountPaidByPersonUpTo(userId, self.getId(), asOf);
+        BigDecimal settlementRate = ReportMath.pct(settledUpTo,
+                settledUpTo.add(balances.youOwe()));
 
         List<SplitMonthlyReport.DebtTrend> trends = debtTrends(
                 startMonth, month, windowExpenses, windowSettlements, participantsByExpense, self.getId());
 
         return new SplitMonthlyReport(
                 month.toString(),
+                asOf,
                 balances.youOwe(),
                 balances.owedToYou(),
                 balances.netBalance(),
@@ -164,8 +176,8 @@ public class SplitReportService {
                         (long) prevSettlements.size(),
                         sumSettlements(prevSettlements, self.getId(), true)),
                 trends,
-                buildInsights(balances, monthExpenses, monthSettlements, month, self, fronted,
-                        settlementRate));
+                buildInsights(balances, monthExpenses, monthSettlements, month, asOf, today,
+                        fronted, settlementRate));
     }
 
     // ------------------------------------------------------------------
@@ -184,8 +196,8 @@ public class SplitReportService {
                 .collect(Collectors.groupingBy(p -> p.getSplitExpense().getId()));
     }
 
-    private Fronted frontedTotals(UUID userId, UUID selfId) {
-        var totals = participantRepository.summarizeFrontedTotals(userId, selfId);
+    private Fronted frontedTotals(UUID userId, UUID selfId, LocalDate asOfDate) {
+        var totals = participantRepository.summarizeFrontedTotalsUpTo(userId, selfId, asOfDate);
         return new Fronted(totals.getYouFronted(), totals.getFrontedForYou());
     }
 
@@ -212,9 +224,10 @@ public class SplitReportService {
                 sharedCount.merge(p.getPerson().getId(), 1L, Long::sum);
             }
         }
+        // M3: negate so positive = owed to you, negative = you owe them
         return balances.people().stream()
                 .map(p -> new SplitMonthlyReport.PersonBreakdown(p.personId(), p.personName(),
-                        p.amount(), sharedCount.getOrDefault(p.personId(), 0L)))
+                        p.amount().negate(), sharedCount.getOrDefault(p.personId(), 0L)))
                 .sorted(java.util.Comparator.comparing(SplitMonthlyReport.PersonBreakdown::name))
                 .toList();
     }
@@ -293,18 +306,21 @@ public class SplitReportService {
     private List<String> buildInsights(BalancesResponse balances,
                                        List<SplitExpenseEntity> monthExpenses,
                                        List<SettlementEntity> monthSettlements,
-                                       YearMonth month, PersonEntity self, Fronted fronted,
-                                       BigDecimal settlementRate) {
+                                       YearMonth month, LocalDate asOf, LocalDate today,
+                                       Fronted fronted, BigDecimal settlementRate) {
+        boolean historical = asOf.isBefore(today);
         List<String> insights = new ArrayList<>();
         if (balances.youOwe().signum() > 0) {
-            insights.add("You currently owe " + balances.youOwe() + " across "
+            insights.add((historical ? "As of " + asOf + ", you owed " : "You currently owe ")
+                    + balances.youOwe() + " across "
                     + balances.people().stream().filter(p -> p.amount().signum() > 0).count()
                     + " person(s).");
         } else {
-            insights.add("You owe nothing right now.");
+            insights.add(historical ? "As of " + asOf + ", you owed nothing." : "You owe nothing right now.");
         }
         if (balances.owedToYou().signum() > 0) {
-            insights.add(balances.owedToYou() + " is owed to you across "
+            insights.add(balances.owedToYou()
+                    + (historical ? " was owed to you as of " + asOf + " across " : " is owed to you across ")
                     + balances.people().stream().filter(p -> p.amount().signum() < 0).count()
                     + " person(s).");
         }
@@ -318,10 +334,12 @@ public class SplitReportService {
             insights.add(monthSettlements.size() + " settlement(s) recorded in " + month + ".");
         }
         if (settlementRate != null) {
-            insights.add("Lifetime settlement rate: " + settlementRate + "% of everything you owed.");
+            insights.add((historical ? "Settlement rate as of " + asOf : "Lifetime settlement rate")
+                    + ": " + settlementRate + "% of everything you owed.");
         }
         if (fronted.youFronted().signum() > 0) {
-            insights.add("You are currently fronting " + fronted.youFronted()
+            insights.add((historical ? "As of " + asOf + ", you had fronted " : "You are currently fronting ")
+                    + fronted.youFronted()
                     + " for others across all splits.");
         }
         return insights;

@@ -17,7 +17,8 @@ public record SettlementResponse(
         LocalDate date,
         String note,
         UUID actualTransactionId,
-        OffsetDateTime createdAt) {
+        OffsetDateTime createdAt,
+        Long version) {
 
     public static SettlementResponse from(SettlementEntity entity) {
         return new SettlementResponse(
@@ -30,6 +31,7 @@ public record SettlementResponse(
                 entity.getSettlementDate(),
                 entity.getNote(),
                 entity.getActualTransaction() != null ? entity.getActualTransaction().getId() : null,
-                entity.getCreatedAt());
+                entity.getCreatedAt(),
+                entity.getVersion());
     }
 }

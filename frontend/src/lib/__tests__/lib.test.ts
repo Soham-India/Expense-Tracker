@@ -4,8 +4,10 @@ import { getApiError } from "@/lib/apiError";
 import { buildCsv } from "@/lib/csv";
 import {
   defaultDateForMonth,
+  currentMonthStr,
   isValidDateString,
   isValidMonthString,
+  todayStr,
 } from "@/lib/dates";
 import {
   formatBalanceOrNull,
@@ -16,7 +18,12 @@ import {
   sumMoney,
 } from "@/lib/money";
 import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
-import { amountSchema, blankToUndefined, dateSchema } from "@/lib/validation";
+import {
+  amountSchema,
+  blankToUndefined,
+  dateSchema,
+  SIGNED_AMOUNT_PATTERN,
+} from "@/lib/validation";
 
 describe("money helpers", () => {
   it("performs exact decimal math without float drift", () => {
@@ -87,14 +94,25 @@ describe("apiError normalizer", () => {
 });
 
 describe("validation schemas", () => {
-  it("rejects zero or >2 decimals amounts and invalid dates", () => {
+  it("rejects zero, >2 decimals, or >12 integer digits and validates signed amounts (M8, M17)", () => {
     expect(amountSchema.safeParse("0").success).toBe(false);
     expect(amountSchema.safeParse("12.345").success).toBe(false);
+    expect(amountSchema.safeParse("1000000000000").success).toBe(false);
+    expect(amountSchema.safeParse("1000000000000.00").success).toBe(false);
+    expect(amountSchema.safeParse("999999999999.99").success).toBe(true);
     expect(amountSchema.safeParse("99.95").success).toBe(true);
+    expect(SIGNED_AMOUNT_PATTERN.test("-2500.50")).toBe(true);
+    expect(SIGNED_AMOUNT_PATTERN.test("-1000000000000")).toBe(false);
+    expect(SIGNED_AMOUNT_PATTERN.test("-12.345")).toBe(false);
     expect(dateSchema.safeParse("2026-08-31").success).toBe(true);
     expect(dateSchema.safeParse("2026-08-32").success).toBe(false);
     expect(blankToUndefined("   ")).toBeUndefined();
     expect(blankToUndefined(" note ")).toBe("note");
+  });
+
+  it("formats todayStr and currentMonthStr in explicit user timezone (M9)", () => {
+    expect(todayStr("Asia/Kolkata")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(currentMonthStr("America/New_York")).toMatch(/^\d{4}-\d{2}$/);
   });
 });
 

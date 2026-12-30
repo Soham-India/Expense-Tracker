@@ -7,12 +7,32 @@ import {
 export type DateString = string; // yyyy-MM-dd
 export type MonthString = string; // yyyy-MM
 
-export function todayStr(): DateString {
+export function browserTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+export function todayStr(timeZone?: string): DateString {
+  if (timeZone) {
+    try {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
+    } catch {
+      // Fall back to local date when the stored zone is unrecognized.
+    }
+  }
   return format(new Date(), "yyyy-MM-dd");
 }
 
-export function currentMonthStr(): MonthString {
-  return format(new Date(), "yyyy-MM");
+export function currentMonthStr(timeZone?: string): MonthString {
+  return todayStr(timeZone).slice(0, 7);
 }
 
 export function isValidDateString(value: string): boolean {

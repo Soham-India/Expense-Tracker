@@ -9,6 +9,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { Spinner } from "@/components/ui/Spinner";
 import { AppLogo } from "@/components/ui/AppLogo";
 import { QuickAddModal } from "@/components/quickadd/QuickAddModal";
+import { TimezoneSync } from "@/features/auth/TimezoneSync";
 import { StartMonthDialog } from "@/features/ideal/StartMonthDialog";
 import { useMounted } from "@/lib/useMounted";
 import { useAppSelector } from "@/store/hooks";
@@ -39,6 +40,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen">
+      <TimezoneSync />
       <Sidebar />
 
       <div className="flex min-h-screen flex-col lg:pl-60">

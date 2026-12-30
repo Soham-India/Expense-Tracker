@@ -28,6 +28,7 @@ export interface UserResponse {
   id: string;
   email: string;
   displayName: string;
+  timezone?: string | null; // null until the browser has reported one
   createdAt: string; // ISO-8601 with offset
 }
 
@@ -42,6 +43,7 @@ export interface RegisterRequest {
   email: string;
   password: string; // 8-72 chars
   displayName: string; // 2-120 chars
+  timezone?: string;
 }
 
 export interface LoginRequest {
@@ -51,6 +53,7 @@ export interface LoginRequest {
 
 export interface GoogleLoginRequest {
   credential: string; // Google ID token
+  timezone?: string;
 }
 
 export interface GoogleAuthResponse extends AuthResponse {
@@ -185,6 +188,7 @@ export interface AccountResponse {
   totalInflow: number;
   totalOutflow: number;
   currentBalance: number | null;
+  projectedBalance?: number | null;
   version?: number;
 }
 
@@ -196,7 +200,7 @@ export interface AccountsResponse {
 export interface CreateAccountRequest {
   name: string; // <=80
   accountType: AccountType;
-  startingBalance?: number; // >= 0
+  startingBalance?: number; // negatives allowed (cards/overdrawn)
 }
 
 export interface UpdateAccountRequest {
@@ -335,6 +339,7 @@ export interface SettlementRequest {
   date: string; // yyyy-MM-dd
   note?: string;
   actualTransactionId?: string; // explicit link ONLY
+  version?: number;
 }
 
 export interface SettlementResponse {
@@ -348,6 +353,7 @@ export interface SettlementResponse {
   note: string | null;
   actualTransactionId: string | null;
   createdAt: string;
+  version?: number;
 }
 
 export interface PersonBalance {
@@ -381,6 +387,7 @@ export interface BalancesResponse {
 export interface IdealWeeklyReport {
   weekStart: string;
   weekEnd: string;
+  budgetMonth?: string;
   idealIncoming: number;
   idealOutgoing: number;
   monthBudgetUsedPercent: number;
@@ -438,7 +445,7 @@ export interface IdealMonthlyReport {
       | "not enough data";
   };
   projection: {
-    projectedMonthEndOutgoing: number;
+    projectedMonthEndOutgoing: number | null;
     isFullMonthActual: boolean;
   };
   previousMonthComparison: {
@@ -447,6 +454,8 @@ export interface IdealMonthlyReport {
     previousOutgoing: number;
     outgoingDelta: number;
     outgoingDeltaPercent: number | null;
+    monthToDate?: boolean;
+    comparedDays?: number | null;
   };
   categoryTrends: { category: string; months: { month: string; outgoing: number }[] }[];
   keyInsights: string[];
@@ -479,6 +488,7 @@ export interface SideAnalysis {
 
 export interface ActualMonthlyReport {
   month: string;
+  balanceAsOf?: string | null;
   cashFlowOverview: {
     moneyIn: number;
     moneyOut: number;
@@ -518,8 +528,10 @@ export interface ActualMonthlyReport {
     previousMonth: string;
     previousIn: number;
     previousOut: number;
-    inDelta: null;
-    outDelta: null;
+    inDelta: number | null;
+    outDelta: number | null;
+    monthToDate?: boolean;
+    comparedDays?: number | null;
   };
   categoryTrends: { category: string; months: { month: string; outgoing: number }[] }[];
   cashFlowTrends: { month: string; in: number; out: number; net: number }[];
@@ -529,6 +541,7 @@ export interface ActualMonthlyReport {
 export interface SplitWeeklyReport {
   weekStart: string;
   weekEnd: string;
+  balanceAsOf?: string | null;
   newSplitExpenseCount: number;
   newSplitExpenseTotal: number;
   settlementCount: number;
@@ -537,11 +550,13 @@ export interface SplitWeeklyReport {
   currentYouOwe: number;
   currentOwedToYou: number;
   currentNetBalance: number;
+  /** netWithMe > 0 => they owe you; < 0 => you owe them */
   peopleOverview: { personId: string; name: string; netWithMe: number }[];
 }
 
 export interface SplitMonthlyReport {
   month: string;
+  balanceAsOf?: string | null;
   moneyYouOwe: number;
   moneyOwedToYou: number;
   netBalance: number;
@@ -549,6 +564,7 @@ export interface SplitMonthlyReport {
   moneyFrontedForYou: number;
   newSplitExpenses: { count: number; total: number };
   settlements: { count: number; paidByMe: number; receivedByMe: number };
+  /** netWithMe > 0 => they owe you; < 0 => you owe them */
   personBreakdown: {
     personId: string;
     name: string;

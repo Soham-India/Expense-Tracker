@@ -3,6 +3,8 @@ package com.soham.expensetracker.dto;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.soham.expensetracker.entity.SplitMethod;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -25,6 +27,7 @@ public record SplitExpenseRequest(
 
         @NotNull(message = "Total amount is required")
         @Positive(message = "Total amount must be greater than zero")
+        @Digits(integer = 12, fraction = 2, message = "Total amount must have at most 12 digits and 2 decimal places")
         BigDecimal totalAmount,
 
         SplitMethod splitMethod,
@@ -34,6 +37,7 @@ public record SplitExpenseRequest(
 
         @Valid
         @NotNull(message = "participants is required")
+        @NotEmpty(message = "At least one participant is required")
         List<ParticipantInput> participants,
 
         @PositiveOrZero(message = "version cannot be negative")
@@ -58,8 +62,10 @@ public record SplitExpenseRequest(
             UUID personId,
 
             @PositiveOrZero(message = "paidAmount cannot be negative")
+            @Digits(integer = 12, fraction = 2, message = "Paid amount must have at most 12 digits and 2 decimal places")
             BigDecimal paidAmount,
 
+            @PositiveOrZero(message = "shareValue cannot be negative")
             BigDecimal shareValue) {
     }
 }

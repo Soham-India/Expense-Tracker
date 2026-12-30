@@ -6,6 +6,7 @@ import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { useGetSplitsWeeklyQuery } from "@/features/reports/reportsApi";
 import { ReportLoading } from "@/features/reports/ReportShared";
 import { cn } from "@/lib/cn";
+import { formatDateLabel } from "@/lib/dates";
 import { formatMoney, formatMoneySigned } from "@/lib/money";
 
 export function SplitsWeeklyReport({ refDate }: { refDate: string }) {
@@ -19,6 +20,8 @@ export function SplitsWeeklyReport({ refDate }: { refDate: string }) {
 
   if (isFetching) return <ReportLoading />;
   if (isError || !data) return <ErrorPanel error={error} onRetry={refetch} />;
+
+  const asOfLabel = data.balanceAsOf ? `as of ${formatDateLabel(data.balanceAsOf)}` : "as of period end";
 
   return (
     <div className="space-y-4">
@@ -35,29 +38,29 @@ export function SplitsWeeklyReport({ refDate }: { refDate: string }) {
         <Stat
           label="Settlements"
           value={String(data.settlementCount)}
-          caption={`${data.settlementsPaidByMe} paid by me · ${data.settlementsReceivedByMe} received`}
+          caption={`${formatMoney(data.settlementsPaidByMe)} paid by me · ${formatMoney(data.settlementsReceivedByMe)} received`}
         />
         <Stat
           label="Net balance"
           value={formatMoneySigned(data.currentNetBalance)}
           tone={data.currentNetBalance < 0 ? "negative" : "positive"}
-          caption="you owe vs owed to you, all history"
+          caption={`you owe vs owed to you · ${asOfLabel}`}
         />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Stat
-          label="You Owe (current)"
+          label={`You Owe (${asOfLabel})`}
           value={formatMoney(data.currentYouOwe)}
           tone={data.currentYouOwe > 0 ? "negative" : "muted"}
         />
         <Stat
-          label="Owed To You (current)"
+          label={`Owed To You (${asOfLabel})`}
           value={formatMoney(data.currentOwedToYou)}
           tone={data.currentOwedToYou > 0 ? "positive" : "muted"}
         />
       </div>
 
-      <ChartFrame title="People overview" subtitle="net with me (all history)">
+      <ChartFrame title="People overview" subtitle={`net with me · ${asOfLabel}`}>
         {data.peopleOverview.length === 0 ? (
           <p className="rounded-xl bg-slate-50 dark:bg-slate-950 px-3 py-4 text-center text-xs text-slate-400 dark:text-slate-500">
             No people yet - add someone to start splitting.
@@ -77,7 +80,11 @@ export function SplitsWeeklyReport({ refDate }: { refDate: string }) {
                         : "text-slate-400 dark:text-slate-500",
                   )}
                 >
-                  {formatMoneySigned(p.netWithMe)}
+                  {p.netWithMe > 0
+                    ? `owes you ${formatMoney(p.netWithMe)}`
+                    : p.netWithMe < 0
+                      ? `you owe ${formatMoney(-p.netWithMe)}`
+                      : "settled"}
                 </span>
               </li>
             ))}

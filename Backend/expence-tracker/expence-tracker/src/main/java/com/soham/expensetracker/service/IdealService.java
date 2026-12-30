@@ -11,14 +11,15 @@ import com.soham.expensetracker.entity.CategoryScope;
 import com.soham.expensetracker.entity.IdealMonthEntity;
 import com.soham.expensetracker.entity.IdealTransactionEntity;
 import com.soham.expensetracker.entity.IdealTxnType;
+import com.soham.expensetracker.entity.RecurringEntryEntity;
 import com.soham.expensetracker.entity.SubcategoryEntity;
-import com.soham.expensetracker.entity.UserEntity;
 import com.soham.expensetracker.exception.DuplicateResourceException;
 import com.soham.expensetracker.exception.InvalidRequestException;
 import com.soham.expensetracker.exception.ResourceNotFoundException;
 import com.soham.expensetracker.repository.CategoryRepository;
 import com.soham.expensetracker.repository.IdealMonthRepository;
 import com.soham.expensetracker.repository.IdealTransactionRepository;
+import com.soham.expensetracker.repository.RecurringConfirmationRepository;
 import com.soham.expensetracker.repository.SubcategoryRepository;
 import com.soham.expensetracker.repository.UserRepository;
 import com.soham.expensetracker.util.EntityVersionCheck;
@@ -43,7 +44,9 @@ public class IdealService {
     private final IdealTransactionRepository idealTransactionRepository;
     private final CategoryRepository categoryRepository;
     private final SubcategoryRepository subcategoryRepository;
+    private final RecurringConfirmationRepository recurringConfirmationRepository;
     private final UserRepository userRepository;
+    private final UserTimeService userTimeService;
 
     @Transactional
     public IdealMonthResponse startMonth(UUID userId, StartIdealMonthRequest request) {
@@ -90,7 +93,7 @@ public class IdealService {
 
     @Transactional(readOnly = true)
     public List<IdealTransactionResponse> listTransactions(UUID userId, String rawMonth, IdealTxnType type) {
-        YearMonth parsed = PeriodParser.parseOptionalMonth(rawMonth);
+        YearMonth parsed = PeriodParser.parseOptionalMonth(rawMonth, () -> userTimeService.currentMonthFor(userId));
         LocalDate start = parsed.atDay(1);
         LocalDate end = parsed.atEndOfMonth();
         List<IdealTransactionEntity> txns = type == null
@@ -118,6 +121,15 @@ public class IdealService {
     public void deleteTransaction(UUID userId, UUID txnId) {
         IdealTransactionEntity txn = idealTransactionRepository.findByUserIdAndId(userId, txnId)
                 .orElseThrow(() -> new ResourceNotFoundException("Ideal transaction not found"));
+        recurringConfirmationRepository.findByIdealTransactionId(txnId).ifPresent(conf -> {
+            RecurringEntryEntity template = conf.getRecurringEntry();
+            recurringConfirmationRepository.delete(conf);
+            recurringConfirmationRepository.flush();
+            if (template != null) {
+                template.setLastConfirmedMonth(
+                        recurringConfirmationRepository.findLatestConfirmedMonth(template.getId()).orElse(null));
+            }
+        });
         idealTransactionRepository.delete(txn);
     }
 
@@ -128,7 +140,7 @@ public class IdealService {
      */
     @Transactional(readOnly = true)
     public IdealSummaryResponse summary(UUID userId, String rawMonth) {
-        YearMonth parsed = PeriodParser.parseOptionalMonth(rawMonth);
+        YearMonth parsed = PeriodParser.parseOptionalMonth(rawMonth, () -> userTimeService.currentMonthFor(userId));
         Optional<IdealMonthEntity> month =
                 idealMonthRepository.findByUserIdAndMonth(userId, parsed.atDay(1));
 

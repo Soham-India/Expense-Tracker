@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -22,14 +23,16 @@ public interface SplitParticipantRepository extends JpaRepository<SplitParticipa
     void deleteBySplitExpenseId(UUID splitExpenseId);
 
     /**
-     * Total each debtor owes each creditor over expenses with exactly one
-     * creditor whose payments add up to the shares. There the pairing
+     * Total each debtor owes each creditor, up to a date, over expenses with exactly
+     * one creditor whose payments add up to the shares. There the pairing
      * algorithm always yields "debtor owes creditor their net", so SQL can sum it.
      */
     @Query(value = """
             WITH nets AS (
-                SELECT split_expense_id, person_id, paid_amount - share_amount AS net
-                FROM split_participants WHERE user_id = :userId
+                SELECT sp.split_expense_id, sp.person_id, sp.paid_amount - sp.share_amount AS net
+                FROM split_participants sp
+                JOIN split_expenses se ON se.id = sp.split_expense_id
+                WHERE sp.user_id = :userId AND se.expense_date <= :asOfDate
             ), simple AS (
                 SELECT split_expense_id FROM nets GROUP BY split_expense_id
                 HAVING count(*) FILTER (WHERE net > 0) = 1 AND sum(net) = 0
@@ -40,13 +43,16 @@ public interface SplitParticipantRepository extends JpaRepository<SplitParticipa
             JOIN nets c ON c.split_expense_id = s.split_expense_id AND c.net > 0
             GROUP BY d.person_id, c.person_id
             """, nativeQuery = true)
-    List<PairDebtProjection> sumSinglePayerDebts(@Param("userId") UUID userId);
+    List<PairDebtProjection> sumSinglePayerDebtsUpTo(@Param("userId") UUID userId,
+                                                     @Param("asOfDate") LocalDate asOfDate);
 
     /** The complement: several creditors, or payments that do not match the total. */
     @Query(value = """
             WITH nets AS (
-                SELECT split_expense_id, person_id, paid_amount - share_amount AS net
-                FROM split_participants WHERE user_id = :userId
+                SELECT sp.split_expense_id, sp.person_id, sp.paid_amount - sp.share_amount AS net
+                FROM split_participants sp
+                JOIN split_expenses se ON se.id = sp.split_expense_id
+                WHERE sp.user_id = :userId AND se.expense_date <= :asOfDate
             )
             SELECT n.split_expense_id AS expenseId, n.person_id AS personId, n.net AS net
             FROM nets n
@@ -55,7 +61,8 @@ public interface SplitParticipantRepository extends JpaRepository<SplitParticipa
                 HAVING count(*) FILTER (WHERE net > 0) > 1
                     OR (count(*) FILTER (WHERE net > 0) = 1 AND sum(net) <> 0))
             """, nativeQuery = true)
-    List<ParticipantNetProjection> findNetsNeedingPairing(@Param("userId") UUID userId);
+    List<ParticipantNetProjection> findNetsNeedingPairingUpTo(@Param("userId") UUID userId,
+                                                              @Param("asOfDate") LocalDate asOfDate);
 
     @EntityGraph(attributePaths = {"person"})
     List<SplitParticipantEntity> findByUserIdOrderByCreatedAtAscIdAsc(UUID userId);
@@ -67,8 +74,11 @@ public interface SplitParticipantRepository extends JpaRepository<SplitParticipa
                                      then p.shareAmount - p.paidAmount else 0 end), 0) as frontedForYou
             from SplitParticipantEntity p
             where p.user.id = :userId and p.person.id = :selfId
+              and p.splitExpense.expenseDate <= :asOfDate
             """)
-    FrontedTotalsProjection summarizeFrontedTotals(@Param("userId") UUID userId, @Param("selfId") UUID selfId);
+    FrontedTotalsProjection summarizeFrontedTotalsUpTo(@Param("userId") UUID userId,
+                                                       @Param("selfId") UUID selfId,
+                                                       @Param("asOfDate") LocalDate asOfDate);
 
     interface ParticipantNetProjection {
         UUID getExpenseId();

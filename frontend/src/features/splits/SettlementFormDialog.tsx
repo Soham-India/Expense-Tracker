@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,10 +8,12 @@ import { Modal, useModalDirty } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { Input, Select, Textarea } from "@/components/ui/Field";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/toast";
 import {
   useCreateSettlementMutation,
   useGetPeopleQuery,
+  useUpdateSettlementMutation,
 } from "@/features/splits/splitsApi";
 import { useGetActualTransactionsQuery } from "@/features/actual/actualApi";
 import { getApiError } from "@/lib/apiError";
@@ -20,6 +22,7 @@ import { money } from "@/lib/money";
 import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
 import { amountSchema, blankToUndefined, dateSchema } from "@/lib/validation";
 import type { MonthString } from "@/lib/dates";
+import type { SettlementResponse } from "@/types/api";
 
 const schema = z
   .object({
@@ -27,7 +30,7 @@ const schema = z
     toPersonId: z.string().min(1, "Pick who received"),
     amount: amountSchema,
     date: dateSchema,
-    note: z.string().max(500, "Max 500 characters"),
+    note: z.string().max(255, "Max 255 characters"),
     actualTransactionId: z.string(),
   })
   .refine((v) => v.fromPersonId !== v.toPersonId, {
@@ -40,6 +43,8 @@ type Values = z.infer<typeof schema>;
 export interface SettlementFormDialogProps {
   open: boolean;
   onClose: () => void;
+  /** Edit mode: PUT (with version) instead of POST. */
+  settlement?: SettlementResponse;
   /** Default the payer/payee direction, e.g. from a balance row. */
   defaultFromPersonId?: string;
   defaultToPersonId?: string;
@@ -49,6 +54,7 @@ export interface SettlementFormDialogProps {
 export function SettlementFormDialog({
   open,
   onClose,
+  settlement,
   defaultFromPersonId,
   defaultToPersonId,
   defaultAmount,
@@ -57,12 +63,14 @@ export function SettlementFormDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title="Record settlement"
+      title={settlement ? "Edit settlement" : "Record settlement"}
       subtitle="Recorded as stated - it never creates an Actual transaction unless you link one."
       width="sm:max-w-md"
     >
       <SettlementFormBody
+        open={open}
         onClose={onClose}
+        settlement={settlement}
         defaultFromPersonId={defaultFromPersonId}
         defaultToPersonId={defaultToPersonId}
         defaultAmount={defaultAmount}
@@ -72,42 +80,76 @@ export function SettlementFormDialog({
 }
 
 function SettlementFormBody({
+  open,
   onClose,
+  settlement,
   defaultFromPersonId,
   defaultToPersonId,
   defaultAmount,
 }: {
+  open: boolean;
   onClose: () => void;
+  settlement?: SettlementResponse;
   defaultFromPersonId?: string;
   defaultToPersonId?: string;
   defaultAmount?: number;
 }) {
   const {
     data: people = [],
+    isLoading: peopleLoading,
     isError: peopleError,
     error: peopleErr,
     refetch: refetchPeople,
-  } = useGetPeopleQuery();
-  const [createSettlement, { isLoading }] = useCreateSettlementMutation();
+  } = useGetPeopleQuery(!!settlement);
+  const [createSettlement, { isLoading: creating }] = useCreateSettlementMutation();
+  const [updateSettlement, { isLoading: updating }] = useUpdateSettlementMutation();
+  const isLoading = creating || updating;
   const { keyFor, resetKey } = useIdempotencyKey();
+
+  const buildDefaults = (): Values => ({
+    fromPersonId: settlement?.fromPersonId ?? defaultFromPersonId ?? "",
+    toPersonId: settlement?.toPersonId ?? defaultToPersonId ?? "",
+    amount:
+      settlement?.amount != null
+        ? String(settlement.amount)
+        : defaultAmount != null && defaultAmount > 0
+          ? String(defaultAmount)
+          : "",
+    date: settlement?.date ?? todayStr(),
+    note: settlement?.note ?? "",
+    actualTransactionId: settlement?.actualTransactionId ?? "",
+  });
 
   const {
     register,
     handleSubmit,
     setError,
     watch,
+    reset,
     formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      fromPersonId: defaultFromPersonId ?? "",
-      toPersonId: defaultToPersonId ?? "",
-      amount: defaultAmount != null && defaultAmount > 0 ? String(defaultAmount) : "",
-      date: todayStr(),
-      note: "",
-      actualTransactionId: "",
-    },
+    defaultValues: buildDefaults(),
   });
+
+  // M4: Always reset form state on open or when the target person/settlement/people change.
+  useEffect(() => {
+    if (!open || peopleLoading) return;
+    reset({
+      fromPersonId: settlement?.fromPersonId ?? defaultFromPersonId ?? "",
+      toPersonId: settlement?.toPersonId ?? defaultToPersonId ?? "",
+      amount:
+        settlement?.amount != null
+          ? String(settlement.amount)
+          : defaultAmount != null && defaultAmount > 0
+            ? String(defaultAmount)
+            : "",
+      date: settlement?.date ?? todayStr(),
+      note: settlement?.note ?? "",
+      actualTransactionId: settlement?.actualTransactionId ?? "",
+    });
+    resetKey();
+  }, [open, peopleLoading, settlement, defaultFromPersonId, defaultToPersonId, defaultAmount, reset, resetKey]);
 
   useModalDirty(isDirty);
 
@@ -122,7 +164,20 @@ function SettlementFormBody({
     { skip: !linkMonth },
   );
 
-  const activePeople = people.filter((p) => !p.archived);
+  // The list only holds the settlement month, so name a link from another month (M5).
+  const linkedId = watch("actualTransactionId");
+  const linkedElsewhere = !!linkedId && !monthTxns.some((t) => t.id === linkedId);
+
+  const selectablePeople = useMemo(
+    () =>
+      people.filter(
+        (p) =>
+          !p.archived ||
+          p.id === settlement?.fromPersonId ||
+          p.id === settlement?.toPersonId,
+      ),
+    [people, settlement],
+  );
 
   async function onSubmit(values: Values) {
     try {
@@ -133,13 +188,19 @@ function SettlementFormBody({
         date: values.date,
         note: blankToUndefined(values.note),
         actualTransactionId: blankToUndefined(values.actualTransactionId),
+        version: settlement?.version,
       };
-      await createSettlement({
-        data,
-        idempotencyKey: keyFor(data),
-      }).unwrap();
-      resetKey();
-      toast.success("Settlement recorded");
+      if (settlement) {
+        await updateSettlement({ id: settlement.id, body: data }).unwrap();
+        toast.success("Settlement updated");
+      } else {
+        await createSettlement({
+          data,
+          idempotencyKey: keyFor(data),
+        }).unwrap();
+        resetKey();
+        toast.success("Settlement recorded");
+      }
       onClose();
     } catch (err) {
       const info = getApiError(err);
@@ -156,22 +217,34 @@ function SettlementFormBody({
     return <ErrorPanel error={peopleErr} onRetry={refetchPeople} />;
   }
 
+  if (peopleLoading) {
+    return (
+      <div className="space-y-3">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-16 w-full" />
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-2">
         <Select label="From (paid)" error={errors.fromPersonId?.message} {...register("fromPersonId")}>
           <option value="">Select</option>
-          {activePeople.map((p) => (
+          {selectablePeople.map((p) => (
             <option key={p.id} value={p.id}>
               {p.self ? "You" : p.name}
+              {p.archived ? " (archived)" : ""}
             </option>
           ))}
         </Select>
         <Select label="To (received)" error={errors.toPersonId?.message} {...register("toPersonId")}>
           <option value="">Select</option>
-          {activePeople.map((p) => (
+          {selectablePeople.map((p) => (
             <option key={p.id} value={p.id}>
               {p.self ? "You" : p.name}
+              {p.archived ? " (archived)" : ""}
             </option>
           ))}
         </Select>
@@ -195,7 +268,7 @@ function SettlementFormBody({
       </div>
       <Textarea
         label="Note (optional)"
-        maxLength={500}
+        maxLength={255}
         error={errors.note?.message}
         {...register("note")}
       />
@@ -206,6 +279,9 @@ function SettlementFormBody({
         {...register("actualTransactionId")}
       >
         <option value="">Not linked</option>
+        {linkedElsewhere ? (
+          <option value={linkedId}>Linked transaction (another month)</option>
+        ) : null}
         {monthTxns.map((t) => (
           <option key={t.id} value={t.id}>
             {t.date} · {t.description ?? t.type} · {t.amount}
@@ -217,7 +293,7 @@ function SettlementFormBody({
           Cancel
         </Button>
         <Button type="submit" loading={isLoading}>
-          Record settlement
+          {settlement ? "Save changes" : "Record settlement"}
         </Button>
       </div>
     </form>

@@ -61,7 +61,8 @@ public record IdealMonthlyReport(
 
     public record PreviousComparison(String previousMonth,
                                      BigDecimal previousIncoming, BigDecimal previousOutgoing,
-                                     BigDecimal outgoingDelta, BigDecimal outgoingDeltaPercent) {
+                                     BigDecimal outgoingDelta, BigDecimal outgoingDeltaPercent,
+                                     boolean monthToDate, Integer comparedDays) {
     }
 
     public record CategoryTrend(String category, List<MonthPoint> months) {

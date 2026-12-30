@@ -44,6 +44,10 @@ interface RowValues {
   share: string;
 }
 
+const EXACT_SHARE_PATTERN = /^\d{0,12}(\.\d{1,2})?$/;
+const PERCENT_SHARE_PATTERN = /^\d{0,3}(\.\d{1,3})?$/;
+const UNIT_SHARE_PATTERN = /^\d{0,7}(\.\d{1,3})?$/;
+
 const formSchema = z
   .object({
     description: z.string().max(255, "Max 255 characters"),
@@ -55,8 +59,8 @@ const formSchema = z
       z.object({
         personId: z.string(),
         checked: z.boolean(),
-        paid: z.string().regex(/^\d{0,13}(\.\d{1,2})?$/, "Use digits"),
-        share: z.string().regex(/^\d{0,13}(\.\d{1,4})?$/, "Use digits"),
+        paid: z.string().regex(/^\d{0,12}(\.\d{1,2})?$/, "Use up to 12 digits and 2 decimals"),
+        share: z.string().regex(/^\d{0,12}(\.\d{1,3})?$/, "Use digits with valid decimals"),
       }),
     ),
   })
@@ -70,8 +74,41 @@ const formSchema = z
       });
       return;
     }
-    if (v.splitMethod === "EQUAL") return;
+
     const total = moneyOrZero(v.totalAmount);
+    const paidSum = checked.reduce(
+      (acc, r) => acc.plus(moneyOrZero(r.paid)),
+      money(0),
+    );
+    if (!paidSum.equals(total)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Paid amounts must sum to the total (${total.toFixed(2)}), currently ${paidSum.toFixed(2)}`,
+        path: ["rows"],
+      });
+    }
+
+    if (v.splitMethod === "EQUAL") return;
+
+    const sharePattern =
+      v.splitMethod === "EXACT"
+        ? EXACT_SHARE_PATTERN
+        : v.splitMethod === "PERCENTAGE"
+          ? PERCENT_SHARE_PATTERN
+          : UNIT_SHARE_PATTERN;
+    v.rows.forEach((r, idx) => {
+      if (r.checked && !sharePattern.test(r.share)) {
+        ctx.addIssue({
+          code: "custom",
+          message:
+            v.splitMethod === "EXACT"
+              ? "Use up to 12 digits and 2 decimals"
+              : "Use up to 3 decimals",
+          path: ["rows", idx, "share"],
+        });
+      }
+    });
+
     const sum = checked.reduce(
       (acc, r) => acc.plus(moneyOrZero(r.share)),
       money(0),
@@ -130,7 +167,7 @@ export function SplitExpenseEditor({
     isError: peopleError,
     error: peopleErr,
     refetch: refetchPeople,
-  } = useGetPeopleQuery();
+  } = useGetPeopleQuery(!!expense);
   const { data: groups = [] } = useGetGroupsQuery();
   const [addExpense, { isLoading: adding }] = useAddSplitExpenseMutation();
   const [updateExpense, { isLoading: updating }] =
@@ -138,15 +175,30 @@ export function SplitExpenseEditor({
   const { keyFor, resetKey } = useIdempotencyKey();
   const isLoading = adding || updating;
 
-  const activePeople = useMemo(
+  const existingParticipantIds = useMemo(
+    () => new Set((expense?.participants ?? []).map((p) => p.personId)),
+    [expense],
+  );
+
+  // M6: Keep existing archived participants when editing an old split; hide
+  // archived people when creating a new split or not already participating.
+  const participantPool = useMemo(
     () =>
-      [...people.filter((p) => !p.archived)].sort(
-        (a, b) => Number(b.self) - Number(a.self) || a.name.localeCompare(b.name),
+      [...people.filter((p) => !p.archived || existingParticipantIds.has(p.id))].sort(
+        (a, b) =>
+          Number(b.self) - Number(a.self) ||
+          Number(a.archived) - Number(b.archived) ||
+          a.name.localeCompare(b.name),
       ),
-    [people],
+    [people, existingParticipantIds],
   );
   const self = people.find((p) => p.self && !p.archived);
   const activeGroups = groups.filter((g) => g.status === "ACTIVE");
+
+  const hasPrefilledPaid = Boolean(
+    expense || quickAddPrefill?.participants?.some((p) => (p.paidAmount ?? 0) > 0),
+  );
+  const [paidCustomized, setPaidCustomized] = useState(hasPrefilledPaid);
 
   const {
     register,
@@ -179,20 +231,21 @@ export function SplitExpenseEditor({
   // Rows depend on the async people list - build them once when it arrives.
   const [rowsReady, setRowsReady] = useState(false);
   useEffect(() => {
-    if (peopleLoading || rowsReady || activePeople.length === 0) return;
+    if (peopleLoading || rowsReady || participantPool.length === 0) return;
     const respById = new Map(
       expense?.participants.map((p) => [p.personId, p]) ?? [],
     );
     const inputById = new Map(
       (quickAddPrefill?.participants ?? []).map((p) => [p.personId, p]),
     );
+    const initialTotal = watch("totalAmount");
     reset({
       description: watch("description"),
-      totalAmount: watch("totalAmount"),
+      totalAmount: initialTotal,
       date: watch("date"),
       groupId: watch("groupId"),
       splitMethod: watch("splitMethod"),
-      rows: activePeople.map((p) => {
+      rows: participantPool.map((p) => {
         const resp = respById.get(p.id);
         const inp = inputById.get(p.id);
         const share = resp
@@ -204,7 +257,11 @@ export function SplitExpenseEditor({
                 ? resp.shareAmount
                 : null
           : null;
-        const paid = resp?.paidAmount ?? inp?.paidAmount;
+        // M1: Default the payer to you when creating a new split without explicit paid prefill
+        const paid =
+          resp?.paidAmount ??
+          inp?.paidAmount ??
+          (!expense && !hasPrefilledPaid && p.self && initialTotal ? initialTotal : undefined);
         return {
           personId: p.id,
           checked: resp != null || inp != null || (!expense && p.self),
@@ -215,25 +272,41 @@ export function SplitExpenseEditor({
     });
     setRowsReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [peopleLoading, rowsReady, activePeople, expense]);
+  }, [peopleLoading, rowsReady, participantPool, expense]);
 
   useModalDirty(isDirty);
 
   const rowsErrorId = useId();
   const rows = watch("rows");
+  const totalAmountStr = watch("totalAmount");
   const method = watch("splitMethod");
   const activeMethod = methodOptions.find((m) => m.id === method)!;
   const checkedRows = rows.filter((r) => r.checked);
+  const paidSum = checkedRows.reduce(
+    (acc, r) => acc.plus(moneyOrZero(r.paid)),
+    money(0),
+  );
   const shareSum = checkedRows.reduce(
     (acc, r) => acc.plus(moneyOrZero(r.share)),
     money(0),
   );
 
+  // M1: Keep "you" defaulted as the payer as totalAmount is typed, until the user edits any Paid input.
+  useEffect(() => {
+    if (!rowsReady || paidCustomized || !self) return;
+    const idx = rows.findIndex((r) => r.personId === self.id);
+    if (idx < 0 || !rows[idx].checked) return;
+    const nextPaid = /^\d{1,12}(\.\d{1,2})?$/.test(totalAmountStr) ? totalAmountStr : "";
+    if (rows[idx].paid !== nextPaid) {
+      setValue(`rows.${idx}.paid`, nextPaid, { shouldDirty: false });
+    }
+  }, [rowsReady, paidCustomized, self, totalAmountStr, rows, setValue]);
+
   // Either a message for the whole list, or the first row with a bad number.
   const badRow = rows.findIndex(
     (_, i) => errors.rows?.[i]?.paid ?? errors.rows?.[i]?.share,
   );
-  const badRowName = activePeople.find((p) => p.id === rows[badRow]?.personId)?.name;
+  const badRowName = participantPool.find((p) => p.id === rows[badRow]?.personId)?.name;
   const rowsError =
     badRow >= 0
       ? `${badRowName ?? "Participant"}: enter a valid number for ${
@@ -390,8 +463,9 @@ export function SplitExpenseEditor({
             <span>{activeMethod.shareLabel}</span>
           </div>
           {rows.map((row, idx) => {
-            const person = activePeople.find((p) => p.id === row.personId);
+            const person = participantPool.find((p) => p.id === row.personId);
             if (!person) return null;
+            const paidReg = register(`rows.${idx}.paid` as const);
             return (
               <div
                 key={row.personId}
@@ -408,10 +482,16 @@ export function SplitExpenseEditor({
                   {person.name}
                   {person.self ? (
                     <span className="ml-1.5 text-xs text-slate-400 dark:text-slate-500">(you)</span>
+                  ) : person.archived ? (
+                    <span className="ml-1.5 text-xs text-slate-400 dark:text-slate-500">(archived)</span>
                   ) : null}
                 </span>
                 <input
-                  {...register(`rows.${idx}.paid` as const)}
+                  {...paidReg}
+                  onChange={(e) => {
+                    setPaidCustomized(true);
+                    paidReg.onChange(e);
+                  }}
                   inputMode="decimal"
                   placeholder="0"
                   className={cn(fieldBox, !row.checked && "opacity-40")}
@@ -434,17 +514,20 @@ export function SplitExpenseEditor({
             );
           })}
         </div>
-        {method !== "EQUAL" ? (
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Current sum: {shareSum.toFixed(2)}
-            {method === "EXACT" ? ` / ${watch("totalAmount") || "?"}` : ""}
-            {method === "PERCENTAGE" ? " / 100" : ""}
-          </p>
-        ) : (
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Split equally; the server distributes the remainder to the cent.
-          </p>
-        )}
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span>
+            Paid sum: {paidSum.toFixed(2)} / {totalAmountStr || "?"}
+          </span>
+          {method !== "EQUAL" ? (
+            <span>
+              Share sum: {shareSum.toFixed(2)}
+              {method === "EXACT" ? ` / ${totalAmountStr || "?"}` : ""}
+              {method === "PERCENTAGE" ? " / 100" : ""}
+            </span>
+          ) : (
+            <span>Split equally; the server distributes the remainder to the cent.</span>
+          )}
+        </div>
       </fieldset>
 
       <Button type="submit" loading={isLoading} className="w-full">

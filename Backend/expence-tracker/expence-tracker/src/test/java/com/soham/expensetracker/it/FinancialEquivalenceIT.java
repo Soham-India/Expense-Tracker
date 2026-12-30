@@ -54,6 +54,9 @@ class FinancialEquivalenceIT extends AbstractPostgresIT {
             Map<List<UUID>, BigDecimal> owed = new HashMap<>();
             BigDecimal fronted = BigDecimal.ZERO;
             BigDecimal frontedForMe = BigDecimal.ZERO;
+            BigDecimal frontedUpToJan = BigDecimal.ZERO;
+            BigDecimal frontedForMeUpToJan = BigDecimal.ZERO;
+            LocalDate janCutoff = LocalDate.of(2026, 1, 31);
             for (int e = 0; e < 150; e++) {
                 Collections.shuffle(people, random);
                 List<UUID> party = people.subList(0, 1 + random.nextInt(5));
@@ -74,10 +77,11 @@ class FinancialEquivalenceIT extends AbstractPostgresIT {
                     }
                     default -> { }
                 }
+                LocalDate expDate = LocalDate.of(2024, 1, 1).plusDays(random.nextInt(900));
                 UUID expense = jdbc.queryForObject("""
                         insert into split_expenses (user_id, created_by, total_amount, split_method, expense_date)
                         values (?, ?, 1, 'EXACT', ?) returning id""", UUID.class, user, self,
-                        LocalDate.of(2024, 1, 1).plusDays(random.nextInt(900)));
+                        expDate);
                 Map<UUID, BigDecimal> nets = new HashMap<>();
                 for (int i = 0; i < share.length; i++) {
                     BigDecimal s = BigDecimal.valueOf(share[i], 2);
@@ -87,8 +91,14 @@ class FinancialEquivalenceIT extends AbstractPostgresIT {
                             values (?, ?, ?, ?, ?)""", user, expense, party.get(i), s, p);
                     nets.put(party.get(i), p.subtract(s));
                     if (party.get(i).equals(self)) {
-                        fronted = fronted.add(p.subtract(s).max(BigDecimal.ZERO));
-                        frontedForMe = frontedForMe.add(s.subtract(p).max(BigDecimal.ZERO));
+                        BigDecimal deltaFronted = p.subtract(s).max(BigDecimal.ZERO);
+                        BigDecimal deltaFrontedForMe = s.subtract(p).max(BigDecimal.ZERO);
+                        fronted = fronted.add(deltaFronted);
+                        frontedForMe = frontedForMe.add(deltaFrontedForMe);
+                        if (!expDate.isAfter(janCutoff)) {
+                            frontedUpToJan = frontedUpToJan.add(deltaFronted);
+                            frontedForMeUpToJan = frontedForMeUpToJan.add(deltaFrontedForMe);
+                        }
                     }
                 }
                 for (var entry : SplitAlgorithms.greedyPairing(nets)) {
@@ -119,9 +129,14 @@ class FinancialEquivalenceIT extends AbstractPostgresIT {
                     }
                 }
             }
-            var report = splitReports.monthly(user, "2026-01");
-            assertThat(report.moneyYouFronted()).isEqualByComparingTo(fronted);
-            assertThat(report.moneyFrontedForYou()).isEqualByComparingTo(frontedForMe);
+            var janReport = splitReports.monthly(user, "2026-01");
+            assertThat(janReport.balanceAsOf()).isEqualTo(janCutoff);
+            assertThat(janReport.moneyYouFronted()).isEqualByComparingTo(frontedUpToJan);
+            assertThat(janReport.moneyFrontedForYou()).isEqualByComparingTo(frontedForMeUpToJan);
+
+            var fullReport = splitReports.monthly(user, "2026-07");
+            assertThat(fullReport.moneyYouFronted()).isEqualByComparingTo(fronted);
+            assertThat(fullReport.moneyFrontedForYou()).isEqualByComparingTo(frontedForMe);
         }
     }
 
@@ -139,8 +154,8 @@ class FinancialEquivalenceIT extends AbstractPostgresIT {
                     insert into split_participants (user_id, split_expense_id, person_id, share_amount, paid_amount)
                     values (?, ?, ?, 5, 10), (?, ?, ?, 5, 0)""", user, expense, self, user, expense, ann);
         }
-        assertThat(participants.findNetsNeedingPairing(user)).isEmpty();
-        assertThat(participants.sumSinglePayerDebts(user)).hasSize(1);
+        assertThat(participants.findNetsNeedingPairingUpTo(user, LocalDate.of(2026, 12, 31))).isEmpty();
+        assertThat(participants.sumSinglePayerDebtsUpTo(user, LocalDate.of(2026, 12, 31))).hasSize(1);
         assertThat(splitService.balances(user).owedToYou()).isEqualByComparingTo("250");
     }
 

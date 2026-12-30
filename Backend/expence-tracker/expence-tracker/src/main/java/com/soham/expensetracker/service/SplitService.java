@@ -41,6 +41,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -66,6 +68,7 @@ public class SplitService {
     private final SettlementRepository settlementRepository;
     private final ActualTransactionRepository actualTransactionRepository;
     private final UserRepository userRepository;
+    private final UserTimeService userTimeService;
 
     // ------------------------------------------------------------------
     // People
@@ -203,13 +206,13 @@ public class SplitService {
         }
         applyExpenseFields(expense, request);
         splitExpenseRepository.save(expense);
-        List<SplitParticipantEntity> participants = replaceParticipants(userId, expense, request);
+        List<SplitParticipantEntity> participants = replaceParticipants(userId, expense, request, Set.of());
         return SplitExpenseResponse.from(expense, participants);
     }
 
     @Transactional(readOnly = true)
     public List<SplitExpenseResponse> listExpenses(UUID userId, String rawMonth, UUID groupId) {
-        YearMonth month = PeriodParser.parseOptionalMonth(rawMonth);
+        YearMonth month = PeriodParser.parseOptionalMonth(rawMonth, () -> userTimeService.currentMonthFor(userId));
         List<SplitExpenseEntity> expenses;
         if (groupId != null) {
             getOwnedGroup(userId, groupId);
@@ -240,6 +243,10 @@ public class SplitService {
     public SplitExpenseResponse updateExpense(UUID userId, UUID expenseId, SplitExpenseRequest request) {
         SplitExpenseEntity expense = getOwnedExpense(userId, expenseId);
         EntityVersionCheck.requireMatching(request.version(), expense.getVersion(), "Split expense");
+        Set<UUID> existingParticipantIds = splitParticipantRepository
+                .findBySplitExpenseIdOrderByCreatedAtAscIdAsc(expenseId).stream()
+                .map(p -> p.getPerson().getId())
+                .collect(Collectors.toSet());
         expense.setCreatedBy(getOwnedPerson(userId, request.createdByPersonId()));
         if (request.groupId() != null) {
             expense.setGroup(getOwnedGroup(userId, request.groupId()));
@@ -250,7 +257,8 @@ public class SplitService {
         // Shares live in another table. Touch the expense itself so its version
         // moves even when only the participants changed.
         expense.setUpdatedAt(OffsetDateTime.now());
-        List<SplitParticipantEntity> participants = replaceParticipants(userId, expense, request);
+        List<SplitParticipantEntity> participants = replaceParticipants(
+                userId, expense, request, existingParticipantIds);
         splitExpenseRepository.flush();
         return SplitExpenseResponse.from(expense, participants);
     }
@@ -271,34 +279,33 @@ public class SplitService {
      */
     @Transactional
     public SettlementResponse createSettlement(UUID userId, SettlementRequest request) {
-        PersonEntity from = getOwnedPerson(userId, request.fromPersonId());
-        PersonEntity to = getOwnedPerson(userId, request.toPersonId());
-        if (from.getId().equals(to.getId())) {
-            throw new InvalidRequestException("A settlement needs two different people");
-        }
         SettlementEntity settlement = new SettlementEntity();
         settlement.setUser(userRepository.getReferenceById(userId));
-        settlement.setFromPerson(from);
-        settlement.setToPerson(to);
-        settlement.setAmount(request.amount());
-        settlement.setSettlementDate(request.date());
-        settlement.setNote(PeriodParser.trimToNull(request.note()));
-        if (request.actualTransactionId() != null) {
-            ActualTransactionEntity txn = actualTransactionRepository
-                    .findByUserIdAndId(userId, request.actualTransactionId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Actual transaction not found"));
-            settlement.setActualTransaction(txn);
-        }
+        applySettlement(userId, settlement, request);
         return SettlementResponse.from(settlementRepository.save(settlement));
     }
 
     @Transactional(readOnly = true)
     public List<SettlementResponse> listSettlements(UUID userId, String rawMonth) {
-        YearMonth month = PeriodParser.parseOptionalMonth(rawMonth);
+        YearMonth month = PeriodParser.parseOptionalMonth(rawMonth, () -> userTimeService.currentMonthFor(userId));
         return settlementRepository
                 .findByUserIdAndSettlementDateBetweenOrderBySettlementDateDescIdDesc(
                         userId, month.atDay(1), month.atEndOfMonth())
                 .stream().map(SettlementResponse::from).toList();
+    }
+
+    @Transactional
+    public SettlementResponse updateSettlement(UUID userId, UUID settlementId, SettlementRequest request) {
+        SettlementEntity settlement = getOwnedSettlement(userId, settlementId);
+        EntityVersionCheck.requireMatching(request.version(), settlement.getVersion(), "Settlement");
+        applySettlement(userId, settlement, request);
+        settlementRepository.flush();
+        return SettlementResponse.from(settlement);
+    }
+
+    @Transactional
+    public void deleteSettlement(UUID userId, UUID settlementId) {
+        settlementRepository.delete(getOwnedSettlement(userId, settlementId));
     }
 
     // ------------------------------------------------------------------
@@ -307,8 +314,25 @@ public class SplitService {
     // subtract (recorded as stated, so they may overpay and flip a pair).
     // ------------------------------------------------------------------
 
+    /** Balances today. Future-dated entries count once their date arrives, as in accounts and reports. */
     @Transactional(readOnly = true)
     public BalancesResponse balances(UUID userId) {
+        return balancesAsOf(userId, userTimeService.todayFor(userId));
+    }
+
+    @Transactional(readOnly = true)
+    public BalancesResponse balancesAsOf(UUID userId, LocalDate asOfDate) {
+        return computeBalances(
+                userId,
+                splitParticipantRepository.sumSinglePayerDebtsUpTo(userId, asOfDate),
+                splitParticipantRepository.findNetsNeedingPairingUpTo(userId, asOfDate),
+                settlementRepository.sumByPairForUserUpTo(userId, asOfDate));
+    }
+
+    private BalancesResponse computeBalances(UUID userId,
+                                             List<SplitParticipantRepository.PairDebtProjection> singlePayerDebts,
+                                             List<SplitParticipantRepository.ParticipantNetProjection> pairingNets,
+                                             List<SettlementRepository.PairTotalProjection> settlementTotals) {
         PersonEntity self = personRepository.findByUserIdAndSelfTrue(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Self person record missing — re-registering is required"));
@@ -317,14 +341,12 @@ public class SplitService {
 
         // Normal expenses (one person fronted, fully paid) are summed by the database.
         // Only the rest need the pairing algorithm, so history is not loaded row by row.
-        for (SplitParticipantRepository.PairDebtProjection d
-                : splitParticipantRepository.sumSinglePayerDebts(userId)) {
+        for (SplitParticipantRepository.PairDebtProjection d : singlePayerDebts) {
             debt.computeIfAbsent(d.getDebtorId(), k -> new HashMap<>())
                     .merge(d.getCreditorId(), d.getTotalAmount(), BigDecimal::add);
         }
         Map<UUID, Map<UUID, BigDecimal>> netsByExpense = new HashMap<>();
-        for (SplitParticipantRepository.ParticipantNetProjection p
-                : splitParticipantRepository.findNetsNeedingPairing(userId)) {
+        for (SplitParticipantRepository.ParticipantNetProjection p : pairingNets) {
             netsByExpense.computeIfAbsent(p.getExpenseId(), k -> new LinkedHashMap<>())
                     .put(p.getPersonId(), p.getNet());
         }
@@ -334,7 +356,7 @@ public class SplitService {
                         .merge(entry.creditorId(), entry.amount(), BigDecimal::add);
             }
         }
-        for (SettlementRepository.PairTotalProjection s : settlementRepository.sumByPairForUser(userId)) {
+        for (SettlementRepository.PairTotalProjection s : settlementTotals) {
             debt.computeIfAbsent(s.getFromPersonId(), k -> new HashMap<>())
                     .merge(s.getToPersonId(), s.getTotalAmount().negate(), BigDecimal::add);
         }
@@ -424,6 +446,28 @@ public class SplitService {
         groupMemberRepository.save(member);
     }
 
+    private void applySettlement(UUID userId, SettlementEntity settlement, SettlementRequest request) {
+        SplitAlgorithms.requireMoneyScale(request.amount(), "Settlement amount");
+        PersonEntity from = getOwnedPerson(userId, request.fromPersonId());
+        PersonEntity to = getOwnedPerson(userId, request.toPersonId());
+        if (from.getId().equals(to.getId())) {
+            throw new InvalidRequestException("A settlement needs two different people");
+        }
+        settlement.setFromPerson(from);
+        settlement.setToPerson(to);
+        settlement.setAmount(request.amount().setScale(2, RoundingMode.UNNECESSARY));
+        settlement.setSettlementDate(request.date());
+        settlement.setNote(PeriodParser.trimToNull(request.note()));
+        if (request.actualTransactionId() != null) {
+            ActualTransactionEntity txn = actualTransactionRepository
+                    .findByUserIdAndId(userId, request.actualTransactionId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Actual transaction not found"));
+            settlement.setActualTransaction(txn);
+        } else {
+            settlement.setActualTransaction(null);
+        }
+    }
+
     private void applyExpenseFields(SplitExpenseEntity expense, SplitExpenseRequest request) {
         expense.setTotalAmount(request.totalAmount());
         expense.setSplitMethod(request.splitMethod());
@@ -433,13 +477,19 @@ public class SplitService {
 
     /**
      * Recomputes canonical shares server-side (client hints are never
-     * trusted), replaces all participant rows, and returns the fresh set.
-     * Ledger is derived at read time, so replacement is always safe.
+     * trusted), validates that paid amounts equal the total (M1), preserves
+     * existing archived participants on edit while blocking newly added
+     * archived people (M6), replaces all participant rows, and returns the
+     * fresh set. Ledger is derived at read time, so replacement is always safe.
      */
     private List<SplitParticipantEntity> replaceParticipants(UUID userId,
                                                              SplitExpenseEntity expense,
-                                                             SplitExpenseRequest request) {
+                                                             SplitExpenseRequest request,
+                                                             Set<UUID> existingParticipantIds) {
         List<SplitExpenseRequest.ParticipantInput> inputs = request.participants();
+        if (inputs == null || inputs.isEmpty()) {
+            throw new InvalidRequestException("At least one participant is required");
+        }
         Set<UUID> uniqueIds = new HashSet<>();
         for (var input : inputs) {
             if (!uniqueIds.add(input.personId())) {
@@ -448,13 +498,24 @@ public class SplitService {
         }
 
         List<PersonEntity> people = new ArrayList<>();
+        BigDecimal totalPaid = BigDecimal.ZERO;
         for (var input : inputs) {
             PersonEntity person = getOwnedPerson(userId, input.personId());
-            if (person.isArchived()) {
+            if (person.isArchived() && !existingParticipantIds.contains(person.getId())) {
                 throw new InvalidRequestException(
-                        "'" + person.getName() + "' is archived and cannot be part of a split");
+                        "'" + person.getName() + "' is archived and cannot be added to a split");
             }
             people.add(person);
+            BigDecimal paid = input.paidAmount() == null ? BigDecimal.ZERO : input.paidAmount();
+            SplitAlgorithms.requireMoneyScale(paid, "Paid amount");
+            totalPaid = totalPaid.add(paid);
+        }
+
+        if (totalPaid.compareTo(request.totalAmount()) != 0) {
+            throw new InvalidRequestException(
+                    "Sum of paid amounts (" + totalPaid.setScale(2, RoundingMode.HALF_UP)
+                            + ") must equal the total amount ("
+                            + request.totalAmount().setScale(2, RoundingMode.HALF_UP) + ")");
         }
 
         List<BigDecimal> shares = switch (expense.getSplitMethod()) {
@@ -475,7 +536,9 @@ public class SplitService {
             participant.setSplitExpense(expense);
             participant.setPerson(people.get(i));
             participant.setShareAmount(shares.get(i));
-            participant.setPaidAmount(input.paidAmount() == null ? BigDecimal.ZERO : input.paidAmount());
+            participant.setPaidAmount(input.paidAmount() == null
+                    ? BigDecimal.ZERO
+                    : input.paidAmount().setScale(2, RoundingMode.UNNECESSARY));
             if (expense.getSplitMethod() == SplitMethod.PERCENTAGE) {
                 participant.setSplitPercentage(input.shareValue());
             } else if (expense.getSplitMethod() == SplitMethod.SHARE) {
@@ -529,5 +592,10 @@ public class SplitService {
     private SplitExpenseEntity getOwnedExpense(UUID userId, UUID expenseId) {
         return splitExpenseRepository.findByUserIdAndId(userId, expenseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Split expense not found"));
+    }
+
+    private SettlementEntity getOwnedSettlement(UUID userId, UUID settlementId) {
+        return settlementRepository.findByUserIdAndId(userId, settlementId)
+                .orElseThrow(() -> new ResourceNotFoundException("Settlement not found"));
     }
 }

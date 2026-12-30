@@ -5,6 +5,7 @@ import com.soham.expensetracker.entity.ActualTransactionEntity;
 import com.soham.expensetracker.entity.ActualTxnType;
 import com.soham.expensetracker.repository.AccountRepository;
 import com.soham.expensetracker.repository.ActualTransactionRepository;
+import com.soham.expensetracker.service.UserTimeService;
 import com.soham.expensetracker.util.PeriodParser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -34,10 +35,12 @@ public class ActualReportService {
 
     private final ActualTransactionRepository transactionRepository;
     private final AccountRepository accountRepository;
+    private final UserTimeService userTimeService;
 
     @Transactional(readOnly = true)
     public ActualWeeklyReport weekly(UUID userId, String ref) {
-        ReportPeriod week = ReportPeriod.weekly(PeriodParser.parseReportDateRef(ref));
+        LocalDate today = userTimeService.todayFor(userId);
+        ReportPeriod week = ReportPeriod.weekly(PeriodParser.parseReportDateRef(ref, () -> today));
         List<ActualTransactionEntity> txns = fetch(userId, week.start(), week.end());
 
         BigDecimal moneyIn = sumByType(txns, ActualTxnType.INCOMING);
@@ -57,7 +60,8 @@ public class ActualReportService {
 
     @Transactional(readOnly = true)
     public ActualMonthlyReport monthly(UUID userId, String ref) {
-        YearMonth month = PeriodParser.parseReportMonthRef(ref);
+        LocalDate today = userTimeService.todayFor(userId);
+        YearMonth month = PeriodParser.parseReportMonthRef(ref, YearMonth.from(today));
         ReportPeriod period = ReportPeriod.monthly(month.atDay(1));
         YearMonth startMonth = month.minusMonths(5);
         ReportPeriod span = ReportPeriod.monthly(startMonth.atDay(1));
@@ -70,9 +74,11 @@ public class ActualReportService {
         BigDecimal moneyIn = sumByType(txns, ActualTxnType.INCOMING);
         BigDecimal moneyOut = sumByType(txns, ActualTxnType.OUTGOING);
 
+        // M11 & M12: closing account balance as of period end (capped at today)
+        LocalDate asOf = period.end().isAfter(today) ? today : period.end();
         List<AccountEntity> accounts = accountRepository.findByUserIdOrderByNameAsc(userId);
         Map<UUID, ActualTransactionRepository.AccountMovementProjection> movementsByAccount = new HashMap<>();
-        for (var movement : transactionRepository.summarizeAccountMovements(userId)) {
+        for (var movement : transactionRepository.summarizeAccountMovements(userId, asOf)) {
             movementsByAccount.put(movement.getAccountId(), movement);
         }
         boolean allConfigured = !accounts.isEmpty() && accounts.stream()
@@ -81,7 +87,7 @@ public class ActualReportService {
                 .map(account -> accountSlice(txns, account, movementsByAccount.get(account.getId())))
                 .toList();
 
-        var comparison = previousComparison(month, windowTxns);
+        var comparison = previousComparison(month, period, today, txns, windowTxns);
 
         ActualMonthlyReport.SideAnalysis incomeAnalysis = sideAnalysis(txns, ActualTxnType.INCOMING, moneyIn);
         ActualMonthlyReport.SideAnalysis expenseAnalysis = sideAnalysis(txns, ActualTxnType.OUTGOING, moneyOut);
@@ -91,6 +97,7 @@ public class ActualReportService {
 
         return new ActualMonthlyReport(
                 month.toString(),
+                asOf,
                 new ActualMonthlyReport.CashFlowOverview(moneyIn, moneyOut,
                         moneyIn.subtract(moneyOut), txns.size()),
                 incomeAnalysis,
@@ -153,8 +160,10 @@ public class ActualReportService {
     }
 
     private List<ActualWeeklyReport.MethodSlice> methodBreakdown(List<ActualTransactionEntity> txns) {
+        // M16: count outgoing spending only so income does not inflate payment-method spend totals
         Map<String, List<ActualTransactionEntity>> byMethod = new LinkedHashMap<>();
-        txns.stream().filter(t -> t.getPaymentMethod() != null)
+        txns.stream()
+                .filter(t -> t.getType() == ActualTxnType.OUTGOING && t.getPaymentMethod() != null)
                 .forEach(t -> byMethod.computeIfAbsent(t.getPaymentMethod().name(),
                         k -> new ArrayList<>()).add(t));
         return byMethod.entrySet().stream()
@@ -255,15 +264,52 @@ public class ActualReportService {
     }
 
     private ActualMonthlyReport.PreviousComparison previousComparison(
-            YearMonth month, List<ActualTransactionEntity> windowTxns) {
+            YearMonth month,
+            ReportPeriod period,
+            LocalDate today,
+            List<ActualTransactionEntity> currentTxns,
+            List<ActualTransactionEntity> windowTxns) {
         YearMonth prev = month.minusMonths(1);
-        ReportPeriod period = ReportPeriod.monthly(prev.atDay(1));
-        List<ActualTransactionEntity> txns = windowTxns.stream()
-                .filter(t -> period.contains(t.getTxnDate()))
+        ReportPeriod prevPeriod = ReportPeriod.monthly(prev.atDay(1));
+
+        boolean isCurrentMonth = !today.isBefore(period.start()) && !today.isAfter(period.end());
+        boolean isFutureMonth = today.isBefore(period.start());
+
+        if (isCurrentMonth) {
+            int daysElapsed = today.getDayOfMonth();
+            LocalDate prevCutoff = prev.atDay(Math.min(daysElapsed, prev.lengthOfMonth()));
+            ReportPeriod prevMtd = new ReportPeriod(prevPeriod.start(), prevCutoff);
+            List<ActualTransactionEntity> prevMtdTxns = windowTxns.stream()
+                    .filter(t -> prevMtd.contains(t.getTxnDate()))
+                    .toList();
+            List<ActualTransactionEntity> currMtdTxns = currentTxns.stream()
+                    .filter(t -> !t.getTxnDate().isAfter(today))
+                    .toList();
+            BigDecimal prevIn = sumByType(prevMtdTxns, ActualTxnType.INCOMING);
+            BigDecimal prevOut = sumByType(prevMtdTxns, ActualTxnType.OUTGOING);
+            BigDecimal currIn = sumByType(currMtdTxns, ActualTxnType.INCOMING);
+            BigDecimal currOut = sumByType(currMtdTxns, ActualTxnType.OUTGOING);
+            return new ActualMonthlyReport.PreviousComparison(
+                    prev.toString(), prevIn, prevOut,
+                    currIn.subtract(prevIn), currOut.subtract(prevOut),
+                    true, daysElapsed);
+        }
+
+        List<ActualTransactionEntity> prevTxns = windowTxns.stream()
+                .filter(t -> prevPeriod.contains(t.getTxnDate()))
                 .toList();
-        BigDecimal prevIn = sumByType(txns, ActualTxnType.INCOMING);
-        BigDecimal prevOut = sumByType(txns, ActualTxnType.OUTGOING);
-        return new ActualMonthlyReport.PreviousComparison(prev.toString(), prevIn, prevOut, null, null);
+        BigDecimal prevIn = sumByType(prevTxns, ActualTxnType.INCOMING);
+        BigDecimal prevOut = sumByType(prevTxns, ActualTxnType.OUTGOING);
+        if (isFutureMonth) {
+            return new ActualMonthlyReport.PreviousComparison(
+                    prev.toString(), prevIn, prevOut, null, null, false, 0);
+        }
+        BigDecimal currIn = sumByType(currentTxns, ActualTxnType.INCOMING);
+        BigDecimal currOut = sumByType(currentTxns, ActualTxnType.OUTGOING);
+        return new ActualMonthlyReport.PreviousComparison(
+                prev.toString(), prevIn, prevOut,
+                currIn.subtract(prevIn), currOut.subtract(prevOut),
+                false, null);
     }
 
     private List<ActualMonthlyReport.CashFlowTrend> cashFlowTrends(
@@ -336,10 +382,19 @@ public class ActualReportService {
             insights.add(transfers + " transfer" + (transfers == 1 ? "" : "s") + " recorded — "
                     + "excluded from income and expense totals.");
         }
-        if (comparison.previousOut() != null && comparison.previousOut().signum() > 0) {
-            BigDecimal delta = moneyOut.subtract(comparison.previousOut());
-            insights.add("Real outflow was " + delta.abs() + " "
-                    + (delta.signum() > 0 ? "higher" : "lower") + " than " + comparison.previousMonth() + ".");
+        if (comparison.previousOut() != null && comparison.previousOut().signum() > 0
+                && !Integer.valueOf(0).equals(comparison.comparedDays())) {
+            BigDecimal delta = comparison.outDelta() != null
+                    ? comparison.outDelta()
+                    : moneyOut.subtract(comparison.previousOut());
+            if (comparison.monthToDate()) {
+                insights.add("Real outflow through day " + comparison.comparedDays() + " was "
+                        + delta.abs() + " " + (delta.signum() > 0 ? "higher" : "lower")
+                        + " than the same period in " + comparison.previousMonth() + " (month to date).");
+            } else {
+                insights.add("Real outflow was " + delta.abs() + " "
+                        + (delta.signum() > 0 ? "higher" : "lower") + " than " + comparison.previousMonth() + ".");
+            }
         }
         if (!allConfigured) {
             insights.add("Some accounts have no starting balance — balance figures are partial data.");

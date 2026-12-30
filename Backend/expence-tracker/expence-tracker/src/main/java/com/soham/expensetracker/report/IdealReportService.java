@@ -5,6 +5,8 @@ import com.soham.expensetracker.entity.IdealTransactionEntity;
 import com.soham.expensetracker.entity.IdealTxnType;
 import com.soham.expensetracker.repository.IdealMonthRepository;
 import com.soham.expensetracker.repository.IdealTransactionRepository;
+import com.soham.expensetracker.repository.RecurringConfirmationRepository;
+import com.soham.expensetracker.service.UserTimeService;
 import com.soham.expensetracker.util.PeriodParser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,7 +19,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * 🎯 Ideal reporting engine (§15 weekly, §16 monthly). All values are
@@ -31,16 +35,20 @@ public class IdealReportService {
 
     private final IdealTransactionRepository transactionRepository;
     private final IdealMonthRepository monthRepository;
+    private final RecurringConfirmationRepository confirmationRepository;
+    private final UserTimeService userTimeService;
 
     @Transactional(readOnly = true)
     public IdealWeeklyReport weekly(UUID userId, String ref) {
-        ReportPeriod week = ReportPeriod.weekly(PeriodParser.parseReportDateRef(ref));
+        LocalDate refDate = PeriodParser.parseReportDateRef(ref, () -> userTimeService.todayFor(userId));
+        ReportPeriod week = ReportPeriod.weekly(refDate);
         List<IdealTransactionEntity> txns = fetch(userId, week.start(), week.end());
 
         BigDecimal incoming = sumByType(txns, IdealTxnType.INCOMING);
         BigDecimal outgoing = sumByType(txns, IdealTxnType.OUTGOING);
 
-        YearMonth anchorMonth = YearMonth.from(week.start());
+        // M15: anchor the monthly budget context on the chosen date, not weekStart
+        YearMonth anchorMonth = YearMonth.from(refDate);
         BigDecimal monthIn = monthTotalIncoming(userId, anchorMonth);
         BigDecimal monthOut = monthOutgoing(userId, anchorMonth);
         BigDecimal monthUsed = ReportMath.pct(monthOut, monthIn);
@@ -52,6 +60,7 @@ public class IdealReportService {
         return new IdealWeeklyReport(
                 week.start(),
                 week.end(),
+                anchorMonth.toString(),
                 incoming,
                 outgoing,
                 monthUsed,
@@ -67,7 +76,8 @@ public class IdealReportService {
 
     @Transactional(readOnly = true)
     public IdealMonthlyReport monthly(UUID userId, String ref) {
-        YearMonth month = PeriodParser.parseReportMonthRef(ref);
+        LocalDate today = userTimeService.todayFor(userId);
+        YearMonth month = PeriodParser.parseReportMonthRef(ref, YearMonth.from(today));
         ReportPeriod period = ReportPeriod.monthly(month.atDay(1));
         List<IdealTransactionEntity> txns = fetch(userId, period.start(), period.end());
 
@@ -83,20 +93,37 @@ public class IdealReportService {
         List<IdealWeeklyReport.DailyPoint> daily = dailySpending(txns, period.start(), period.end());
 
         BigDecimal prevIncoming = monthTotalIncoming(userId, month.minusMonths(1));
-        BigDecimal prevOutgoing = monthOutgoing(userId, month.minusMonths(1));
-        BigDecimal outgoingDelta = outgoing.subtract(prevOutgoing);
-
         List<IdealMonthlyReport.CategorySlice> categories = monthlyCategorySlices(txns, outgoing);
         List<IdealMonthlyReport.CategoryTrend> trends = categoryTrends(userId, month);
 
         BigDecimal usedPercent = utilization;
-        BigDecimal elapsedPercent = ReportMath.pct(elapsedDays(period), period.end().toEpochDay()
+        BigDecimal elapsedPercent = ReportMath.pct(elapsedDays(period, today), period.end().toEpochDay()
                 - period.start().toEpochDay() + 1);
-        BigDecimal projection = ReportMath.projectMonthEnd(outgoing, period.start(), period.end(), LocalDate.now());
-        boolean fullMonthActual = LocalDate.now().isAfter(period.end());
+
+        List<IdealTransactionEntity> outgoingToDateTxns = txns.stream()
+                .filter(t -> t.getType() == IdealTxnType.OUTGOING && !t.getTxnDate().isAfter(today))
+                .toList();
+        BigDecimal outgoingToDate = outgoingToDateTxns.stream()
+                .map(IdealTransactionEntity::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        // M7: only repeating spending sets the daily pace. One-off bills and future entries count once.
+        BigDecimal repeatingToDate = repeatingOutgoing(userId, month, outgoingToDateTxns);
+        BigDecimal projection = ReportMath.projectMonthEnd(
+                repeatingToDate, outgoing.subtract(repeatingToDate), period.start(), period.end(), today);
+        boolean fullMonthActual = today.isAfter(period.end());
+
+        // M13: during the current month, compare the same number of days in both months
+        YearMonth prevMonth = month.minusMonths(1);
+        boolean monthToDate = month.equals(YearMonth.from(today));
+        LocalDate prevEnd = monthToDate
+                ? prevMonth.atDay(Math.min(today.getDayOfMonth(), prevMonth.lengthOfMonth()))
+                : prevMonth.atEndOfMonth();
+        BigDecimal prevOutgoing = outgoingBetween(userId, prevMonth.atDay(1), prevEnd);
+        BigDecimal outgoingDelta = (monthToDate ? outgoingToDate : outgoing).subtract(prevOutgoing);
 
         List<String> insights = buildInsights(usedPercent, elapsedPercent, overBudget, remaining,
-                categories, outgoing, projection, fullMonthActual, outgoingDelta, month, txns, totalIncoming,
+                categories, outgoing, projection, fullMonthActual, outgoingDelta, monthToDate, today, month, txns, totalIncoming,
                 period);
 
         return new IdealMonthlyReport(
@@ -121,12 +148,27 @@ public class IdealReportService {
                         prevOutgoing.signum() > 0
                                 ? outgoingDelta.multiply(BigDecimal.valueOf(100))
                                         .divide(prevOutgoing, 1, java.math.RoundingMode.HALF_UP)
-                                : null),
+                                : null,
+                        monthToDate, monthToDate ? today.getDayOfMonth() : null),
                 trends,
                 insights);
     }
 
     // ------------------------------------------------------------------
+
+    /** Outgoing entries that repeat within their category; confirmed recurring bills never do. */
+    private BigDecimal repeatingOutgoing(UUID userId, YearMonth month, List<IdealTransactionEntity> toDate) {
+        Set<UUID> recurringBills = confirmationRepository.findIdealTransactionIdsForMonth(userId, month.atDay(1));
+        return toDate.stream()
+                .filter(t -> !recurringBills.contains(t.getId()))
+                .collect(Collectors.groupingBy(
+                        t -> t.getCategory() == null ? UNCATEGORIZED : t.getCategory().getName(),
+                        Collectors.mapping(t -> new ReportMath.DatedAmount(t.getTxnDate(), t.getAmount()),
+                                Collectors.toList())))
+                .values().stream()
+                .map(ReportMath::repeatingTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
 
     private List<IdealTransactionEntity> fetch(UUID userId, LocalDate start, LocalDate end) {
         return transactionRepository.findByUserIdAndTxnDateBetweenOrderByTxnDateDescIdDesc(userId, start, end);
@@ -155,9 +197,11 @@ public class IdealReportService {
     }
 
     private BigDecimal monthOutgoing(UUID userId, YearMonth month) {
-        ReportPeriod period = ReportPeriod.monthly(month.atDay(1));
-        return transactionRepository.sumTotalsByTypeBetween(
-                        userId, period.start(), period.end()).stream()
+        return outgoingBetween(userId, month.atDay(1), month.atEndOfMonth());
+    }
+
+    private BigDecimal outgoingBetween(UUID userId, LocalDate start, LocalDate end) {
+        return transactionRepository.sumTotalsByTypeBetween(userId, start, end).stream()
                 .filter(row -> row.getType() == IdealTxnType.OUTGOING)
                 .map(IdealTransactionRepository.TypeTotal::getTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -331,10 +375,11 @@ public class IdealReportService {
         return slices;
     }
 
-    private long elapsedDays(ReportPeriod period) {
-        LocalDate today = LocalDate.now();
-        LocalDate effective = today.isBefore(period.start()) ? period.start()
-                : today.isAfter(period.end()) ? period.end() : today;
+    private long elapsedDays(ReportPeriod period, LocalDate today) {
+        if (today.isBefore(period.start())) {
+            return 0;
+        }
+        LocalDate effective = today.isAfter(period.end()) ? period.end() : today;
         return effective.toEpochDay() - period.start().toEpochDay() + 1;
     }
 
@@ -373,7 +418,8 @@ public class IdealReportService {
                                        boolean overBudget, BigDecimal remaining,
                                        List<IdealMonthlyReport.CategorySlice> categories,
                                        BigDecimal outgoing, BigDecimal projection, boolean fullMonth,
-                                       BigDecimal outgoingDelta, YearMonth month,
+                                       BigDecimal outgoingDelta, boolean monthToDate, LocalDate today,
+                                       YearMonth month,
                                        List<IdealTransactionEntity> txns, BigDecimal totalIncoming,
                                        ReportPeriod period) {
         List<String> insights = new ArrayList<>();
@@ -393,14 +439,15 @@ public class IdealReportService {
             insights.add("'" + top.name() + "' is your largest Ideal outflow at " + top.amount()
                     + " (" + top.percentOfMonth() + "% of the month).");
         }
-        if (!fullMonth && projection.signum() > 0) {
+        if (!fullMonth && projection != null && projection.signum() > 0) {
             insights.add("At the current pace, projected Ideal outflow for the month is "
                     + projection + " (analytical projection, not a recorded value).");
         }
         if (outgoingDelta.signum() != 0) {
-            insights.add("Ideal outflow was " + outgoingDelta.abs() + " "
+            insights.add("Ideal outflow " + (monthToDate ? "through day " + today.getDayOfMonth() + " " : "")
+                    + "was " + outgoingDelta.abs() + " "
                     + (outgoingDelta.signum() > 0 ? "higher" : "lower") + " than "
-                    + month.minusMonths(1) + ".");
+                    + (monthToDate ? "the same period in " : "") + month.minusMonths(1) + ".");
         }
         String frequent = mostFrequentCategory(txns);
         if (frequent != null) {

@@ -125,13 +125,13 @@ class QueryPerformanceAndReportsIT extends AbstractPostgresIT {
         Statistics stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         stats.setStatisticsEnabled(true);
 
-        // E4: 10 accounts must run in constant <= 2 SQL queries (accounts + grouped movements)
+        // E4: 10 accounts must run in constant <= 3 SQL queries (accounts + time zone for "today" + grouped movements)
         stats.clear();
         var accountsResp = actualService.listAccounts(userId, true);
         assertThat(accountsResp.accounts()).hasSize(10);
         assertThat(accountsResp.accounts().get(0).currentBalance()).isEqualByComparingTo("1050.00");
         assertThat(accountsResp.accounts().get(1).currentBalance()).isEqualByComparingTo("1250.00");
-        assertThat(stats.getPrepareStatementCount()).isLessThanOrEqualTo(2);
+        assertThat(stats.getPrepareStatementCount()).isLessThanOrEqualTo(3);
 
         // E4: Actual transaction list uses EntityGraph (no category/account N+1)
         stats.clear();

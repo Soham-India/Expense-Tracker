@@ -85,7 +85,7 @@ export function ActualWeeklyReport({ refDate }: { refDate: string }) {
             color={CHART_COLORS.slate}
           />
         </ChartFrame>
-        <ChartFrame title="By payment method">
+        <ChartFrame title="By payment method" subtitle="Outgoing">
           <PercentBars
             items={withSharePercents(
               data.paymentMethodBreakdown.map((c) => ({

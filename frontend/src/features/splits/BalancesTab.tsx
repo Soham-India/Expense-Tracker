@@ -46,7 +46,7 @@ export function BalancesTab({
           label="Net"
           value={formatMoneySigned(balances.netBalance)}
           tone={balances.netBalance < 0 ? "owe" : "owed"}
-          caption="owed to you minus you owe"
+          caption="as of today, without future-dated entries"
         />
       </div>
 

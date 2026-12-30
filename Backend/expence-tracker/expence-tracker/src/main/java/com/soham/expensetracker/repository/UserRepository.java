@@ -17,5 +17,8 @@ public interface UserRepository extends JpaRepository<UserEntity, UUID> {
     @Query("select u.tokenVersion from UserEntity u where u.id = :id")
     Optional<Integer> findTokenVersionById(@Param("id") UUID id);
 
+    @Query("select u.timezone from UserEntity u where u.id = :id")
+    Optional<String> findTimezoneById(@Param("id") UUID id);
+
     boolean existsByEmail(String email);
 }

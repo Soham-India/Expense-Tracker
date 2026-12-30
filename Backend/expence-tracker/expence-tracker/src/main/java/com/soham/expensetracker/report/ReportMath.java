@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -79,20 +80,71 @@ public final class ReportMath {
         return "roughly on track";
     }
 
+    public static final int MIN_PROJECTION_ELAPSED_DAYS = 4;
+
+    /** An entry this many times larger than the rest of its category is a one-off, not a daily habit. */
+    private static final BigDecimal ONE_OFF_FACTOR = BigDecimal.valueOf(3);
+
+    public record DatedAmount(LocalDate date, BigDecimal amount) {
+    }
+
     /**
-     * §16.2 projection: average daily Ideal outgoing × days in month.
-     * Purely analytical — never mutates records.
+     * Total of the entries in one category that repeat and so may be extrapolated (M7).
+     * Rent paid once, or dwarfing the other entries, is left out: it must be counted
+     * once instead of being multiplied by the days in the month.
      */
+    public static BigDecimal repeatingTotal(List<DatedAmount> entries) {
+        List<DatedAmount> rest = new ArrayList<>(entries);
+        rest.sort(Comparator.comparing(DatedAmount::amount).reversed());
+        BigDecimal total = rest.stream().map(DatedAmount::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        while (!rest.isEmpty()) {
+            BigDecimal largest = rest.get(0).amount();
+            BigDecimal others = total.subtract(largest);
+            if (largest.compareTo(others.multiply(ONE_OFF_FACTOR)) <= 0) {
+                break;
+            }
+            rest.remove(0);
+            total = others;
+        }
+        return rest.stream().map(DatedAmount::date).distinct().count() < 2 ? BigDecimal.ZERO : total;
+    }
+
+    /**
+     * §16.2 projection: average daily repeating outgoing up to today × days in month,
+     * plus amounts counted once: one-off entries so far and entries dated after today.
+     * Hidden (returns null) early in the month (&lt; 4 days elapsed) or for future
+     * months so day-1 entries are never extrapolated by 31× (M7).
+     */
+    public static BigDecimal projectMonthEnd(BigDecimal repeatingToDate,
+                                             BigDecimal countedOnce,
+                                             LocalDate periodStart,
+                                             LocalDate periodEnd,
+                                             LocalDate today) {
+        BigDecimal toDate = repeatingToDate == null ? BigDecimal.ZERO : repeatingToDate;
+        BigDecimal once = countedOnce == null ? BigDecimal.ZERO : countedOnce;
+        if (today.isAfter(periodEnd)) {
+            return toDate.add(once).setScale(2, RoundingMode.HALF_UP);
+        }
+        if (today.isBefore(periodStart)) {
+            return null;
+        }
+        long daysInMonth = periodEnd.toEpochDay() - periodStart.toEpochDay() + 1;
+        long elapsed = today.toEpochDay() - periodStart.toEpochDay() + 1;
+        if (elapsed < MIN_PROJECTION_ELAPSED_DAYS) {
+            return null;
+        }
+        BigDecimal extrapolated = BigDecimal.ZERO;
+        if (toDate.signum() > 0) {
+            BigDecimal avgPerDay = toDate.divide(BigDecimal.valueOf(elapsed), 4, RoundingMode.HALF_UP);
+            extrapolated = avgPerDay.multiply(BigDecimal.valueOf(daysInMonth));
+        }
+        return extrapolated.add(once).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** Convenience overload when all outgoing so far is up to today with no future entries. */
     public static BigDecimal projectMonthEnd(BigDecimal outgoingSoFar, LocalDate periodStart,
                                              LocalDate periodEnd, LocalDate today) {
-        long daysInMonth = periodEnd.toEpochDay() - periodStart.toEpochDay() + 1;
-        LocalDate effectiveToday = today.isAfter(periodEnd) ? periodEnd : today;
-        long elapsed = effectiveToday.toEpochDay() - periodStart.toEpochDay() + 1;
-        if (elapsed <= 0 || outgoingSoFar == null || outgoingSoFar.signum() <= 0) {
-            return BigDecimal.ZERO;
-        }
-        BigDecimal avgPerDay = outgoingSoFar.divide(BigDecimal.valueOf(elapsed), 4, RoundingMode.HALF_UP);
-        return avgPerDay.multiply(BigDecimal.valueOf(daysInMonth)).setScale(2, RoundingMode.HALF_UP);
+        return projectMonthEnd(outgoingSoFar, BigDecimal.ZERO, periodStart, periodEnd, today);
     }
 
     /**

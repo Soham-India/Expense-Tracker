@@ -12,6 +12,7 @@ import { getApiError } from "@/lib/apiError";
 import { currentMonthStr, isValidMonthString } from "@/lib/dates";
 import { money } from "@/lib/money";
 import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
+import { AMOUNT_PATTERN } from "@/lib/validation";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { closeStartMonth } from "@/store/slices/uiSlice";
 
@@ -23,7 +24,7 @@ const schema = z.object({
   startingIncoming: z
     .string()
     .min(1, "Starting incoming is required")
-    .regex(/^\d{1,13}(\.\d{1,2})?$/, "Use digits with up to 2 decimals"),
+    .regex(AMOUNT_PATTERN, "Use up to 12 digits and 2 decimals"),
 });
 
 type Values = z.infer<typeof schema>;

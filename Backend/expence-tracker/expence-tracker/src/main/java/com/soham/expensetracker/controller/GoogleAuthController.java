@@ -24,6 +24,8 @@ public class GoogleAuthController {
     public GoogleAuthResponse login(@Valid @RequestBody GoogleLoginRequest request) {
         // Verified here so no database transaction is held while Google's keys are fetched.
         GoogleIdentity identity = googleTokenVerifier.verify(request.credential());
-        return authService.loginWithGoogle(identity);
+        return request.timezone() == null
+                ? authService.loginWithGoogle(identity)
+                : authService.loginWithGoogle(identity, request.timezone());
     }
 }

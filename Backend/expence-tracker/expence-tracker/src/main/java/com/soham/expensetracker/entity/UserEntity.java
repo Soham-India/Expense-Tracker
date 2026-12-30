@@ -45,6 +45,10 @@ public class UserEntity {
     @Column(name = "display_name", nullable = false)
     private String displayName;
 
+    /** IANA zone id; null until the browser reports it, treated as UTC meanwhile. */
+    @Column(length = 64)
+    private String timezone;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
