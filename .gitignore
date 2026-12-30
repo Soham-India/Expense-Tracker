@@ -31,3 +31,7 @@ build/
 .DS_Store
 Thumbs.db
 .neon
+
+# ---- Local docs ----
+docs/Expense-Tracker-Rebuild-Roadmap.pdf
+docs/Expense-Tracker-System-Design-and-Review.pdf

@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/Button";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { Input, Select } from "@/components/ui/Field";
+import { useModalDirty } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/toast";
 import {
@@ -16,7 +18,7 @@ import {
 } from "@/features/splits/splitsApi";
 import { getApiError } from "@/lib/apiError";
 import { todayStr } from "@/lib/dates";
-import { money } from "@/lib/money";
+import { money, moneyOrZero } from "@/lib/money";
 import { amountSchema, blankToUndefined, dateSchema } from "@/lib/validation";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { closeQuickAdd } from "@/store/slices/uiSlice";
@@ -68,9 +70,9 @@ const formSchema = z
       return;
     }
     if (v.splitMethod === "EQUAL") return;
-    const total = money(v.totalAmount);
+    const total = moneyOrZero(v.totalAmount);
     const sum = checked.reduce(
-      (acc, r) => acc.plus(r.share === "" ? 0 : money(r.share)),
+      (acc, r) => acc.plus(moneyOrZero(r.share)),
       money(0),
     );
     if (v.splitMethod === "EXACT" && !sum.equals(total)) {
@@ -121,7 +123,13 @@ export function SplitExpenseEditor({
 }: SplitExpenseEditorProps) {
   const dispatch = useAppDispatch();
   const quickAddPrefill = useAppSelector((s) => s.ui.quickAdd.prefill?.splits);
-  const { data: people = [], isLoading: peopleLoading } = useGetPeopleQuery();
+  const {
+    data: people = [],
+    isLoading: peopleLoading,
+    isError: peopleError,
+    error: peopleErr,
+    refetch: refetchPeople,
+  } = useGetPeopleQuery();
   const { data: groups = [] } = useGetGroupsQuery();
   const [addExpense, { isLoading: adding }] = useAddSplitExpenseMutation();
   const [updateExpense, { isLoading: updating }] =
@@ -145,7 +153,7 @@ export function SplitExpenseEditor({
     watch,
     setValue,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -207,19 +215,35 @@ export function SplitExpenseEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [peopleLoading, rowsReady, activePeople, expense]);
 
+  useModalDirty(isDirty);
+
+  const rowsErrorId = useId();
   const rows = watch("rows");
   const method = watch("splitMethod");
   const activeMethod = methodOptions.find((m) => m.id === method)!;
   const checkedRows = rows.filter((r) => r.checked);
   const shareSum = checkedRows.reduce(
-    (acc, r) => acc.plus(r.share === "" ? 0 : money(r.share)),
+    (acc, r) => acc.plus(moneyOrZero(r.share)),
     money(0),
   );
+
+  // Either a message for the whole list, or the first row with a bad number.
+  const badRow = rows.findIndex(
+    (_, i) => errors.rows?.[i]?.paid ?? errors.rows?.[i]?.share,
+  );
+  const badRowName = activePeople.find((p) => p.id === rows[badRow]?.personId)?.name;
+  const rowsError =
+    badRow >= 0
+      ? `${badRowName ?? "Participant"}: enter a valid number for ${
+          errors.rows?.[badRow]?.paid ? "paid" : "share"
+        }`
+      : (errors.rows?.root?.message ?? errors.rows?.message);
 
   function setRow(personId: string, patch: Partial<RowValues>) {
     setValue(
       "rows",
       rows.map((r) => (r.personId === personId ? { ...r, ...patch } : r)),
+      { shouldDirty: true },
     );
   }
 
@@ -270,6 +294,10 @@ export function SplitExpenseEditor({
       }
       toast.error(info.message);
     }
+  }
+
+  if (peopleError) {
+    return <ErrorPanel error={peopleErr} onRetry={refetchPeople} />;
   }
 
   if (peopleLoading || !rowsReady) {
@@ -337,12 +365,18 @@ export function SplitExpenseEditor({
         </Select>
       </div>
 
-      <fieldset>
+      <fieldset aria-describedby={rowsError ? rowsErrorId : undefined}>
         <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">
           Participants <span className="text-red-500">*</span>
         </legend>
-        {typeof errors.rows?.message === "string" ? (
-          <p className="mb-1 text-xs text-red-600 dark:text-red-400">{errors.rows.message}</p>
+        {rowsError ? (
+          <p
+            id={rowsErrorId}
+            role="alert"
+            className="mb-1 text-xs text-red-600 dark:text-red-400"
+          >
+            {rowsError}
+          </p>
         ) : null}
         <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
           <div className="grid grid-cols-[auto_1fr_5.5rem_5.5rem] items-center gap-2 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
@@ -378,6 +412,7 @@ export function SplitExpenseEditor({
                   placeholder="0"
                   className={cn(fieldBox, !row.checked && "opacity-40")}
                   aria-label={`Amount ${person.name} paid`}
+                  aria-invalid={errors.rows?.[idx]?.paid ? true : undefined}
                 />
                 {method === "EQUAL" ? (
                   <span className="text-center text-xs text-slate-300 dark:text-slate-600">—</span>
@@ -388,6 +423,7 @@ export function SplitExpenseEditor({
                     placeholder={method === "PERCENTAGE" ? "0%" : "0"}
                     className={cn(fieldBox, !row.checked && "opacity-40")}
                     aria-label={`${activeMethod.shareLabel} for ${person.name}`}
+                    aria-invalid={errors.rows?.[idx]?.share ? true : undefined}
                   />
                 )}
               </div>

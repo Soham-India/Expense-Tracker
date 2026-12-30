@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { DARK_ONLY_THEME_IDS, isDarkOnlyTheme } from "@/lib/colorThemes";
 
 export type Theme = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
@@ -23,18 +24,21 @@ const DEFAULT_MODE: Theme = "dark";
 /**
  * Blocking script for the root layout <head>. Applies the stored (or system)
  * theme class before first paint so there is no flash of the wrong theme.
- * Also applies the stored color theme attribute.
+ * Also forces dark mode for dark-only color themes (flaw U9).
  * Must stay in sync with STORAGE_KEY, COLOR_THEME_KEY and the resolution logic below.
  */
-export const themeInitScript = `(function(){try{var t=localStorage.getItem(${JSON.stringify(
-  STORAGE_KEY,
-)})||${JSON.stringify(DEFAULT_MODE)};var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var c=document.documentElement.classList;d?c.add("dark"):c.remove("dark");var ct=localStorage.getItem(${JSON.stringify(
+export const themeInitScript = `(function(){try{var ct=localStorage.getItem(${JSON.stringify(
   COLOR_THEME_KEY,
-)})||${JSON.stringify(DEFAULT_COLOR_THEME)};document.documentElement.setAttribute("data-theme",ct)}catch(e){}})();`;
+)})||${JSON.stringify(DEFAULT_COLOR_THEME)};document.documentElement.setAttribute("data-theme",ct);var darkOnly=${JSON.stringify(
+  DARK_ONLY_THEME_IDS,
+)};var t=localStorage.getItem(${JSON.stringify(
+  STORAGE_KEY,
+)})||${JSON.stringify(DEFAULT_MODE)};var d=darkOnly.indexOf(ct)!==-1||t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var c=document.documentElement.classList;d?c.add("dark"):c.remove("dark")}catch(e){}})();`;
 
 interface ThemeContextValue {
   theme: Theme;
   resolvedTheme: ResolvedTheme;
+  isDarkForced: boolean;
   setTheme: (theme: Theme) => void;
   /** The active color theme id (falls back to DEFAULT_COLOR_THEME). */
   colorTheme: string | null;
@@ -162,8 +166,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     getColorServerSnapshot,
   );
 
-  const resolvedTheme: ResolvedTheme =
-    theme === "system" ? (systemDark ? "dark" : "light") : theme;
+  const isDarkForced = isDarkOnlyTheme(colorTheme);
+  const resolvedTheme: ResolvedTheme = isDarkForced
+    ? "dark"
+    : theme === "system"
+      ? systemDark
+        ? "dark"
+        : "light"
+      : theme;
 
   // Sync React state to the external system (<html> class).
   useEffect(() => {
@@ -204,8 +214,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ theme, resolvedTheme, setTheme, colorTheme, setColorTheme }),
-    [theme, resolvedTheme, setTheme, colorTheme, setColorTheme],
+    () => ({
+      theme,
+      resolvedTheme,
+      isDarkForced,
+      setTheme,
+      colorTheme,
+      setColorTheme,
+    }),
+    [theme, resolvedTheme, isDarkForced, setTheme, colorTheme, setColorTheme],
   );
 
   return (

@@ -27,7 +27,7 @@ export const categoriesApi = apiSlice.injectEndpoints({
         method: "PUT",
         body,
       }),
-      invalidatesTags: ["Categories"],
+      invalidatesTags: ["Categories", "Reports"],
     }),
     reorderCategories: build.mutation<void, ReorderCategoriesRequest>({
       query: (body) => ({ url: "categories/reorder", method: "PUT", body }),
@@ -36,7 +36,7 @@ export const categoriesApi = apiSlice.injectEndpoints({
     deleteCategory: build.mutation<void, string>({
       query: (id) => ({ url: `categories/${id}`, method: "DELETE" }),
       // 409 when referenced - the UI tells the user to hide instead (§3.2).
-      invalidatesTags: ["Categories"],
+      invalidatesTags: ["Categories", "Reports"],
     }),
     createSubcategory: build.mutation<
       CategoryResponse["subcategories"][number],
@@ -58,11 +58,11 @@ export const categoriesApi = apiSlice.injectEndpoints({
         method: "PUT",
         body,
       }),
-      invalidatesTags: ["Categories"],
+      invalidatesTags: ["Categories", "Reports"],
     }),
     deleteSubcategory: build.mutation<void, string>({
       query: (id) => ({ url: `subcategories/${id}`, method: "DELETE" }),
-      invalidatesTags: ["Categories"],
+      invalidatesTags: ["Categories", "Reports"],
     }),
   }),
 });

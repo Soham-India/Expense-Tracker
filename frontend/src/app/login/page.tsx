@@ -77,7 +77,7 @@ export default function LoginPage() {
           New here?{" "}
           <Link
             href="/register"
-            className="font-medium text-brand hover:underline"
+            className="font-medium text-link hover:underline"
           >
             Create an account
           </Link>
@@ -106,7 +106,7 @@ export default function LoginPage() {
         <div className="-mt-2 text-right">
           <Link
             href="/forgot-password"
-            className="text-sm font-medium text-brand hover:underline"
+            className="text-sm font-medium text-link hover:underline"
           >
             Forgot password?
           </Link>

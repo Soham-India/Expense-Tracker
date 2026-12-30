@@ -13,6 +13,19 @@ export function money(value: MoneyInput): Decimal {
   return new Decimal(typeof value === "string" ? value.trim() : value);
 }
 
+/**
+ * For raw form text, which may be blank or half-typed ("", ".", "abc").
+ * `money` throws on those; this returns 0 so rendering and validation survive.
+ */
+export function moneyOrZero(value: string): Decimal {
+  try {
+    const d = money(value);
+    return d.isFinite() ? d : new Decimal(0);
+  } catch {
+    return new Decimal(0);
+  }
+}
+
 export function sumMoney(values: Array<MoneyInput>): Decimal {
   return values.reduce<Decimal>(
     (acc, v) => acc.plus(money(v)),

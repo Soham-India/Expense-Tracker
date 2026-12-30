@@ -20,7 +20,7 @@ import { logout } from "@/store/slices/authSlice";
 
 const activeClasses: Record<string, string> = {
   neutral:
-    "bg-brand-subtle text-brand dark:bg-brand/15 dark:text-slate-100 [&>svg]:text-brand",
+    "bg-brand-subtle text-link dark:bg-brand/15 dark:text-slate-100 [&>svg]:text-link",
   ideal: "bg-ideal-50 text-ideal-700 dark:bg-ideal-500/10 dark:text-ideal-300",
   actual:
     "bg-actual-50 text-actual-700 dark:bg-actual-500/10 dark:text-actual-300",

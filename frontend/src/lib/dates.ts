@@ -54,3 +54,18 @@ export function monthBounds(month: MonthString): {
     end: format(endOfMonth(base), "yyyy-MM-dd"),
   };
 }
+
+/**
+ * Default transaction date when creating an entry in `month`:
+ * today when `month` is the current month (or null), otherwise the 15th
+ * (clamped to the month's length for non-current months).
+ */
+export function defaultDateForMonth(month: MonthString | null): DateString {
+  if (!month || month === currentMonthStr()) {
+    return todayStr();
+  }
+  const [y, m] = month.split("-").map(Number);
+  if (!y || !m) return todayStr();
+  const days = new Date(y, m, 0).getDate();
+  return `${month}-${String(Math.min(15, days)).padStart(2, "0")}`;
+}

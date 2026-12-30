@@ -14,9 +14,9 @@ import {
   UsersIcon,
 } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useGetDashboardQuery } from "@/features/dashboard/dashboardApi";
-import { getApiError } from "@/lib/apiError";
 import { currentMonthStr, formatMonthLabel } from "@/lib/dates";
 import { formatMoney, formatMoneySigned } from "@/lib/money";
 import { cn } from "@/lib/cn";
@@ -28,7 +28,7 @@ import type { DashboardResponse } from "@/types/api";
 export default function DashboardPage() {
   const dispatch = useAppDispatch();
   const month = currentMonthStr();
-  const { data, isLoading, isError, error } = useGetDashboardQuery(month);
+  const { data, isLoading, isError, error, refetch } = useGetDashboardQuery(month);
   const user = useAppSelector((s) => selectUser(s.auth));
   const firstName = user?.displayName?.trim().split(/\s+/)[0];
 
@@ -78,11 +78,7 @@ export default function DashboardPage() {
 
       {isLoading ? <DashboardSkeleton /> : null}
 
-      {isError ? (
-        <div className="rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
-          {getApiError(error).message}
-        </div>
-      ) : null}
+      {isError ? <ErrorPanel error={error} onRetry={refetch} /> : null}
 
       {data ? (
         <>

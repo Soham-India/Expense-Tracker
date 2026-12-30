@@ -33,7 +33,7 @@ export const splitsApi = apiSlice.injectEndpoints({
     }),
     createPerson: build.mutation<PersonResponse, CreatePersonRequest>({
       query: (body) => ({ url: "splits/people", method: "POST", body }),
-      invalidatesTags: ["People", "Dashboard"],
+      invalidatesTags: ["People", "Dashboard", "Reports"],
     }),
     updatePerson: build.mutation<
       PersonResponse,
@@ -44,12 +44,12 @@ export const splitsApi = apiSlice.injectEndpoints({
         method: "PUT",
         body,
       }),
-      invalidatesTags: ["People"],
+      invalidatesTags: ["People", "Reports"],
     }),
     deletePerson: build.mutation<void, string>({
       query: (id) => ({ url: `splits/people/${id}`, method: "DELETE" }),
       // 409 when referenced; 400 for the self record (UI hides delete there).
-      invalidatesTags: ["People"],
+      invalidatesTags: ["People", "Reports"],
     }),
     getGroups: build.query<GroupResponse[], void>({
       query: () => "splits/groups",
@@ -57,7 +57,7 @@ export const splitsApi = apiSlice.injectEndpoints({
     }),
     createGroup: build.mutation<GroupResponse, CreateGroupRequest>({
       query: (body) => ({ url: "splits/groups", method: "POST", body }),
-      invalidatesTags: ["Groups"],
+      invalidatesTags: ["Groups", "Reports"],
     }),
     updateGroup: build.mutation<
       GroupResponse,
@@ -68,11 +68,11 @@ export const splitsApi = apiSlice.injectEndpoints({
         method: "PUT",
         body,
       }),
-      invalidatesTags: ["Groups"],
+      invalidatesTags: ["Groups", "Reports"],
     }),
     deleteGroup: build.mutation<void, string>({
       query: (id) => ({ url: `splits/groups/${id}`, method: "DELETE" }),
-      invalidatesTags: ["Groups"],
+      invalidatesTags: ["Groups", "Reports"],
     }),
     addGroupMember: build.mutation<
       GroupResponse,
@@ -83,7 +83,7 @@ export const splitsApi = apiSlice.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["Groups"],
+      invalidatesTags: ["Groups", "Reports"],
     }),
     removeGroupMember: build.mutation<
       void,
@@ -93,7 +93,7 @@ export const splitsApi = apiSlice.injectEndpoints({
         url: `splits/groups/${groupId}/members/${personId}`,
         method: "DELETE",
       }),
-      invalidatesTags: ["Groups"],
+      invalidatesTags: ["Groups", "Reports"],
     }),
     getSplitExpenses: build.query<
       SplitExpenseResponse[],
@@ -113,7 +113,7 @@ export const splitsApi = apiSlice.injectEndpoints({
       SplitExpenseRequest
     >({
       query: (body) => ({ url: "splits/expenses", method: "POST", body }),
-      invalidatesTags: ["Dashboard", "SplitExpenses", "Balances"],
+      invalidatesTags: ["Dashboard", "SplitExpenses", "Balances", "Reports"],
     }),
     updateSplitExpense: build.mutation<
       SplitExpenseResponse,
@@ -124,11 +124,11 @@ export const splitsApi = apiSlice.injectEndpoints({
         method: "PUT",
         body,
       }),
-      invalidatesTags: ["Dashboard", "SplitExpenses", "Balances"],
+      invalidatesTags: ["Dashboard", "SplitExpenses", "Balances", "Reports"],
     }),
     deleteSplitExpense: build.mutation<void, string>({
       query: (id) => ({ url: `splits/expenses/${id}`, method: "DELETE" }),
-      invalidatesTags: ["Dashboard", "SplitExpenses", "Balances"],
+      invalidatesTags: ["Dashboard", "SplitExpenses", "Balances", "Reports"],
     }),
     getSettlements: build.query<SettlementResponse[], ListSettlementsArgs | void>({
       query: (args) =>
@@ -139,7 +139,7 @@ export const splitsApi = apiSlice.injectEndpoints({
       query: (body) => ({ url: "splits/settlements", method: "POST", body }),
       // Recorded as stated - never creates an Actual transaction unless
       // actualTransactionId is explicitly passed (§3.5).
-      invalidatesTags: ["Dashboard", "Settlements", "Balances"],
+      invalidatesTags: ["Dashboard", "Settlements", "Balances", "Reports"],
     }),
     getBalances: build.query<BalancesResponse, void>({
       query: () => "splits/balances",

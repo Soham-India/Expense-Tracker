@@ -66,6 +66,8 @@ export const recurringApi = apiSlice.injectEndpoints({
         "IdealTransactions",
         "ActualTransactions",
         "Accounts",
+        "Reports",
+        "Comparison",
       ],
     }),
   }),
