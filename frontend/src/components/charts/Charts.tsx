@@ -13,7 +13,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatMoney, formatMoneySigned } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/cn";
 
 export const CHART_COLORS = {
@@ -385,8 +385,4 @@ export function Stat({
       ) : null}
     </div>
   );
-}
-
-export function signedMoney(value: number): string {
-  return formatMoneySigned(value);
 }

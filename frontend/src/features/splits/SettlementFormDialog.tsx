@@ -17,6 +17,7 @@ import { useGetActualTransactionsQuery } from "@/features/actual/actualApi";
 import { getApiError } from "@/lib/apiError";
 import { todayStr } from "@/lib/dates";
 import { money } from "@/lib/money";
+import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
 import { amountSchema, blankToUndefined, dateSchema } from "@/lib/validation";
 import type { MonthString } from "@/lib/dates";
 
@@ -88,6 +89,7 @@ function SettlementFormBody({
     refetch: refetchPeople,
   } = useGetPeopleQuery();
   const [createSettlement, { isLoading }] = useCreateSettlementMutation();
+  const { keyFor, resetKey } = useIdempotencyKey();
 
   const {
     register,
@@ -124,14 +126,19 @@ function SettlementFormBody({
 
   async function onSubmit(values: Values) {
     try {
-      await createSettlement({
+      const data = {
         fromPersonId: values.fromPersonId,
         toPersonId: values.toPersonId,
         amount: money(values.amount).toNumber(),
         date: values.date,
         note: blankToUndefined(values.note),
         actualTransactionId: blankToUndefined(values.actualTransactionId),
+      };
+      await createSettlement({
+        data,
+        idempotencyKey: keyFor(data),
       }).unwrap();
+      resetKey();
       toast.success("Settlement recorded");
       onClose();
     } catch (err) {

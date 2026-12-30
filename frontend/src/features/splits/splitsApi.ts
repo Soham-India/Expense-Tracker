@@ -1,4 +1,4 @@
-import { apiSlice } from "@/store/api/apiSlice";
+import { apiSlice, idempotentPost, type IdempotentArg } from "@/store/api/apiSlice";
 import type {
   AddGroupMemberRequest,
   BalancesResponse,
@@ -31,8 +31,8 @@ export const splitsApi = apiSlice.injectEndpoints({
         `splits/people${includeArchived ? "?includeArchived=true" : ""}`,
       providesTags: ["People"],
     }),
-    createPerson: build.mutation<PersonResponse, CreatePersonRequest>({
-      query: (body) => ({ url: "splits/people", method: "POST", body }),
+    createPerson: build.mutation<PersonResponse, IdempotentArg<CreatePersonRequest>>({
+      query: (arg) => idempotentPost("splits/people", arg),
       invalidatesTags: ["People", "Dashboard", "Reports"],
     }),
     updatePerson: build.mutation<
@@ -55,8 +55,8 @@ export const splitsApi = apiSlice.injectEndpoints({
       query: () => "splits/groups",
       providesTags: ["Groups"],
     }),
-    createGroup: build.mutation<GroupResponse, CreateGroupRequest>({
-      query: (body) => ({ url: "splits/groups", method: "POST", body }),
+    createGroup: build.mutation<GroupResponse, IdempotentArg<CreateGroupRequest>>({
+      query: (arg) => idempotentPost("splits/groups", arg),
       invalidatesTags: ["Groups", "Reports"],
     }),
     updateGroup: build.mutation<
@@ -110,9 +110,9 @@ export const splitsApi = apiSlice.injectEndpoints({
     }),
     addSplitExpense: build.mutation<
       SplitExpenseResponse,
-      SplitExpenseRequest
+      IdempotentArg<SplitExpenseRequest>
     >({
-      query: (body) => ({ url: "splits/expenses", method: "POST", body }),
+      query: (arg) => idempotentPost("splits/expenses", arg),
       invalidatesTags: ["Dashboard", "SplitExpenses", "Balances", "Reports"],
     }),
     updateSplitExpense: build.mutation<
@@ -135,8 +135,8 @@ export const splitsApi = apiSlice.injectEndpoints({
         `splits/settlements${args?.month ? `?month=${args.month}` : ""}`,
       providesTags: ["Settlements"],
     }),
-    createSettlement: build.mutation<SettlementResponse, SettlementRequest>({
-      query: (body) => ({ url: "splits/settlements", method: "POST", body }),
+    createSettlement: build.mutation<SettlementResponse, IdempotentArg<SettlementRequest>>({
+      query: (arg) => idempotentPost("splits/settlements", arg),
       // Recorded as stated - never creates an Actual transaction unless
       // actualTransactionId is explicitly passed (§3.5).
       invalidatesTags: ["Dashboard", "Settlements", "Balances", "Reports"],

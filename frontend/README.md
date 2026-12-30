@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Expense Tracker — Frontend
 
-## Getting Started
+Next.js App Router frontend for the three-domain Expense Tracker (**Ideal**, **Actual**, **Splits**).
 
-First, run the development server:
+## Tech Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Framework:** Next.js 16 (App Router, Turbopack) · React 19 · TypeScript 5
+- **State & Data:** Redux Toolkit + RTK Query (`src/store/api/apiSlice.ts`)
+- **Forms & Validation:** React Hook Form · Zod
+- **UI & Charts:** Tailwind CSS 4 · Recharts · Lucide React · Framer Motion · Decimal.js
+- **Testing:** Vitest + React Testing Library + jsdom · Playwright (`e2e/`)
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Copy `.env.example` to `.env.local` and configure optional client-side values:
+   - `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (optional — enables Google Identity Services button on login/register)
+   - `API_ORIGIN` (optional — backend origin for `/api/:path*` rewrite proxy; defaults to `http://localhost:8080`)
+2. Install dependencies:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+   ```bash
+   npm ci
+   ```
 
-## Learn More
+3. Run the development server (make sure the Spring Boot backend is running on `http://localhost:8080` or set `API_ORIGIN`):
 
-To learn more about Next.js, take a look at the following resources:
+   ```bash
+   npm run dev
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   Open `http://localhost:3000`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Scripts
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Command | Description |
+|---|---|
+| `npm run dev` | Start Next.js dev server on port 3000 |
+| `npm run typecheck` | Generate Next.js route types, then type check (`next typegen && tsc --noEmit`) |
+| `npm run lint` | Run ESLint across the workspace |
+| `npm test` | Run Vitest unit and component tests |
+| `npm run test:watch` | Run Vitest in watch mode |
+| `npm run test:e2e` | Run Playwright end-to-end tests (`e2e/app.spec.ts`) |
+| `npm run build` | Build optimized production bundle |
+| `npm run start` | Serve production build (port 3000 by default) |

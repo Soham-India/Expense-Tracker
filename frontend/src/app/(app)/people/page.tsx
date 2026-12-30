@@ -23,6 +23,7 @@ import {
 } from "@/features/splits/splitsApi";
 import { getApiError } from "@/lib/apiError";
 import { cn } from "@/lib/cn";
+import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
 import type { PersonResponse } from "@/types/api";
 
 const personSchema = z.object({
@@ -222,6 +223,7 @@ function PersonFormBody({
   const [createPerson, { isLoading: creating }] = useCreatePersonMutation();
   const [updatePerson, { isLoading: updating }] = useUpdatePersonMutation();
   const isLoading = creating || updating;
+  const { keyFor, resetKey } = useIdempotencyKey();
 
   const {
     register,
@@ -244,16 +246,19 @@ function PersonFormBody({
       name: values.name,
       contactInfo: values.contactInfo || null,
       archived: values.archived,
+      version: person?.version,
     };
     try {
       if (person) {
         await updatePerson({ id: person.id, body }).unwrap();
         toast.success("Person updated");
       } else {
-        await createPerson({
+        const data = {
           name: values.name,
           contactInfo: values.contactInfo || undefined,
-        }).unwrap();
+        };
+        await createPerson({ data, idempotencyKey: keyFor(data) }).unwrap();
+        resetKey();
         toast.success("Person added");
       }
       onClose();

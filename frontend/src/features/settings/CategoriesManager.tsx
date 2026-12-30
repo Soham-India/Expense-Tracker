@@ -23,6 +23,7 @@ import {
 } from "@/features/categories/categoriesApi";
 import { getApiError } from "@/lib/apiError";
 import { cn } from "@/lib/cn";
+import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
 import type { CategoryResponse, CategoryScope } from "@/types/api";
 
 const scopeChip: Record<CategoryScope, string> = {
@@ -118,7 +119,10 @@ export function CategoriesManager() {
     const sub = cat.subcategories.find((s) => s.id === subId);
     if (!sub) return;
     try {
-      await updateSub({ id: subId, body: { name: sub.name, hidden } }).unwrap();
+      await updateSub({
+        id: subId,
+        body: { name: sub.name, hidden, version: sub.version },
+      }).unwrap();
     } catch (err) {
       toast.error(getApiError(err).message);
     }
@@ -337,6 +341,7 @@ function CategoryFormBody({
   const [createCategory, { isLoading: creating }] = useCreateCategoryMutation();
   const [updateCategory, { isLoading: updating }] = useUpdateCategoryMutation();
   const isLoading = creating || updating;
+  const { keyFor, resetKey } = useIdempotencyKey();
 
   const {
     register,
@@ -363,14 +368,20 @@ function CategoryFormBody({
             name: values.name,
             scope: values.scope,
             hidden: values.hidden,
+            version: category.version,
           },
         }).unwrap();
         toast.success("Category updated");
       } else {
-        await createCategory({
+        const data = {
           name: values.name,
           scope: values.scope,
+        };
+        await createCategory({
+          data,
+          idempotencyKey: keyFor(data),
         }).unwrap();
+        resetKey();
         toast.success("Category created");
       }
       onClose();

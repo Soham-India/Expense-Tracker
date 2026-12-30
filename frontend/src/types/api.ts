@@ -80,6 +80,7 @@ export interface SubcategoryResponse {
   name: string;
   hidden: boolean;
   sortOrder: number;
+  version?: number;
 }
 
 export interface CategoryResponse {
@@ -89,6 +90,7 @@ export interface CategoryResponse {
   hidden: boolean;
   sortOrder: number;
   subcategories: SubcategoryResponse[];
+  version?: number;
 }
 
 export interface CreateCategoryRequest {
@@ -100,6 +102,7 @@ export interface UpdateCategoryRequest {
   name: string;
   scope: CategoryScope;
   hidden: boolean;
+  version?: number;
 }
 
 export interface ReorderCategoriesRequest {
@@ -113,6 +116,7 @@ export interface CreateSubcategoryRequest {
 export interface UpdateSubcategoryRequest {
   name: string;
   hidden: boolean;
+  version?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -123,6 +127,7 @@ export interface IdealMonthResponse {
   id: string;
   month: string; // yyyy-MM
   startingIncoming: number;
+  version?: number;
 }
 
 export interface StartIdealMonthRequest {
@@ -132,6 +137,7 @@ export interface StartIdealMonthRequest {
 
 export interface UpdateIdealMonthRequest {
   startingIncoming: number; // >= 0
+  version?: number;
 }
 
 export interface IdealTransactionRequest {
@@ -142,6 +148,7 @@ export interface IdealTransactionRequest {
   description?: string; // <=255
   date: string; // yyyy-MM-dd
   notes?: string; // <=2000
+  version?: number;
 }
 
 export interface IdealTransactionResponse extends IdealTransactionRequest {
@@ -149,6 +156,7 @@ export interface IdealTransactionResponse extends IdealTransactionRequest {
   categoryName: string | null;
   subcategoryName: string | null;
   createdAt: string;
+  version?: number;
 }
 
 export interface IdealSummaryResponse {
@@ -177,6 +185,7 @@ export interface AccountResponse {
   totalInflow: number;
   totalOutflow: number;
   currentBalance: number | null;
+  version?: number;
 }
 
 export interface AccountsResponse {
@@ -195,6 +204,7 @@ export interface UpdateAccountRequest {
   accountType: AccountType;
   startingBalance: number | null;
   archived: boolean;
+  version?: number;
 }
 
 export interface ActualTransactionRequest {
@@ -208,6 +218,7 @@ export interface ActualTransactionRequest {
   description?: string; // <=255
   date: string; // yyyy-MM-dd
   notes?: string; // <=2000
+  version?: number;
 }
 
 export interface ActualTransactionResponse extends ActualTransactionRequest {
@@ -217,6 +228,7 @@ export interface ActualTransactionResponse extends ActualTransactionRequest {
   accountName: string | null;
   transferToAccountName: string | null;
   createdAt: string;
+  version?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -229,6 +241,7 @@ export interface PersonResponse {
   contactInfo: string | null;
   self: boolean;
   archived: boolean;
+  version?: number;
 }
 
 export interface CreatePersonRequest {
@@ -240,6 +253,7 @@ export interface UpdatePersonRequest {
   name: string;
   contactInfo?: string | null;
   archived: boolean;
+  version?: number;
 }
 
 export interface GroupMemberResponse {
@@ -254,6 +268,7 @@ export interface GroupResponse {
   description: string | null;
   status: GroupStatus;
   members: GroupMemberResponse[];
+  version?: number;
 }
 
 export interface CreateGroupRequest {
@@ -266,6 +281,7 @@ export interface UpdateGroupRequest {
   name: string;
   description?: string | null;
   status: GroupStatus;
+  version?: number;
 }
 
 export interface AddGroupMemberRequest {
@@ -286,6 +302,7 @@ export interface SplitExpenseRequest {
   splitMethod?: SplitMethod; // default EQUAL
   date: string; // yyyy-MM-dd
   participants: SplitParticipantInput[]; // unique personIds, no duplicates
+  version?: number;
 }
 
 export interface SplitParticipantResponse {
@@ -308,6 +325,7 @@ export interface SplitExpenseResponse {
   description: string | null;
   date: string;
   participants: SplitParticipantResponse[];
+  version?: number;
 }
 
 export interface SettlementRequest {
@@ -637,6 +655,7 @@ export interface CreateRecurringRequest {
 
 export interface UpdateRecurringRequest extends CreateRecurringRequest {
   isActive: boolean;
+  version?: number;
 }
 
 export interface RecurringEntryResponse {
@@ -655,6 +674,7 @@ export interface RecurringEntryResponse {
   isActive: boolean;
   lastConfirmedMonth: string | null; // yyyy-MM-dd
   createdAt: string;
+  version?: number;
 }
 
 export interface PrepareRecurringTemplate {
