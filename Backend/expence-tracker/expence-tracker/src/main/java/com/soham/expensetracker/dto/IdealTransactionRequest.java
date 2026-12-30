@@ -2,6 +2,7 @@ package com.soham.expensetracker.dto;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.soham.expensetracker.entity.IdealTxnType;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -18,6 +19,7 @@ public record IdealTransactionRequest(
 
         @NotNull(message = "Amount is required")
         @Positive(message = "Amount must be greater than zero")
+        @Digits(integer = 12, fraction = 2, message = "Amount must have at most 12 digits and 2 decimal places")
         BigDecimal amount,
 
         UUID categoryId,

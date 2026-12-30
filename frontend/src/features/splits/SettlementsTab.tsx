@@ -6,20 +6,26 @@ import { PlusIcon } from "@/components/icons";
 import { Button } from "@/components/ui/Button";
 import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { DEFAULT_PAGE_SIZE, PaginationBar } from "@/components/ui/PaginationBar";
+import { RowActions, rowActionsCell } from "@/components/ui/RowActions";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useGetSettlementsQuery } from "@/features/splits/splitsApi";
 import { downloadCsv } from "@/lib/csv";
 import { formatMoney } from "@/lib/money";
+import type { SettlementResponse } from "@/types/api";
 
 export function SettlementsTab({
   month,
   onShiftMonth,
   onRecord,
+  onEdit,
+  onDelete,
 }: {
   month: string;
   onShiftMonth: (delta: number) => void;
   onRecord: () => void;
+  onEdit: (s: SettlementResponse) => void;
+  onDelete: (s: SettlementResponse) => void;
 }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -149,7 +155,7 @@ export function SettlementsTab({
         <>
           <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden card rounded-2xl">
             {paged.map((s) => (
-              <li key={s.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+              <li key={s.id} className="flex items-center gap-3 py-3 pl-4 pr-2 text-sm sm:pr-4">
                 <span aria-hidden className="text-slate-400 dark:text-slate-500">
                   ⇄
                 </span>
@@ -168,6 +174,12 @@ export function SettlementsTab({
                 <span className="shrink-0 font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                   {formatMoney(s.amount)}
                 </span>
+                <RowActions
+                  className={rowActionsCell}
+                  label={`${s.fromPersonName} to ${s.toPersonName} settlement`}
+                  onEdit={() => onEdit(s)}
+                  onDelete={() => onDelete(s)}
+                />
               </li>
             ))}
           </ul>

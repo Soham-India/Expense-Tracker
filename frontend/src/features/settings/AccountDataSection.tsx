@@ -1,33 +1,85 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { ErrorPanel } from "@/components/ui/ErrorPanel";
-import { Input } from "@/components/ui/Field";
+import { Input, Select } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/toast";
 import {
   useDeleteUserAccountMutation,
   useMeQuery,
+  useUpdateTimezoneMutation,
 } from "@/features/auth/authApi";
 import { getApiError } from "@/lib/apiError";
-import { formatDateLabel } from "@/lib/dates";
+import { browserTimeZone, formatDateLabel } from "@/lib/dates";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { apiSlice } from "@/store/api/apiSlice";
-import { logout } from "@/store/slices/authSlice";
+import { logout, setUser } from "@/store/slices/authSlice";
+
+const FALLBACK_TIMEZONES = [
+  "UTC",
+  "Asia/Kolkata",
+  "America/New_York",
+  "America/Chicago",
+  "America/Los_Angeles",
+  "Europe/London",
+  "Europe/Berlin",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+  "Australia/Sydney",
+];
+
+function availableTimezones(current?: string | null): string[] {
+  let supported: string[] = [];
+  try {
+    if (typeof Intl !== "undefined" && typeof Intl.supportedValuesOf === "function") {
+      supported = Intl.supportedValuesOf("timeZone");
+    }
+  } catch {
+    supported = [];
+  }
+  const set = new Set<string>([
+    ...FALLBACK_TIMEZONES,
+    browserTimeZone(),
+    ...(current ? [current] : []),
+    ...supported,
+  ]);
+  return [...set].sort((a, b) => a.localeCompare(b));
+}
 
 export function AccountDataSection() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const token = useAppSelector((s) => s.auth.token);
   const { data: user, isLoading, isError, error, refetch } = useMeQuery();
+  const [updateTimezone, { isLoading: savingTimezone }] = useUpdateTimezoneMutation();
   const [deleteAccount, { isLoading: deleting }] = useDeleteUserAccountMutation();
 
+  const [selectedTimezone, setSelectedTimezone] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
+
+  const currentTimezone = selectedTimezone ?? user?.timezone ?? browserTimeZone();
+  const timezoneOptions = useMemo(
+    () => availableTimezones(user?.timezone),
+    [user?.timezone],
+  );
+
+  async function handleSaveTimezone() {
+    if (!currentTimezone) return;
+    try {
+      const updated = await updateTimezone({ timezone: currentTimezone }).unwrap();
+      dispatch(setUser(updated));
+      setSelectedTimezone(null);
+      toast.success(`Time zone updated to ${updated.timezone}`);
+    } catch (err) {
+      toast.error(getApiError(err).message);
+    }
+  }
 
   async function handleExportCsv() {
     if (!token || exporting) return;
@@ -111,6 +163,33 @@ export function AccountDataSection() {
               </p>
             </div>
           ) : null}
+
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+            <div className="min-w-0 flex-1">
+              <Select
+                label="Time zone"
+                hint="Controls what counts as today for balances, projections, and report defaults."
+                value={currentTimezone}
+                onChange={(e) => setSelectedTimezone(e.target.value)}
+              >
+                {timezoneOptions.map((tz) => (
+                  <option key={tz} value={tz}>
+                    {tz}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={savingTimezone}
+              disabled={!user || currentTimezone === user.timezone}
+              onClick={handleSaveTimezone}
+            >
+              Save time zone
+            </Button>
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">

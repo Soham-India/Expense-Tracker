@@ -6,15 +6,19 @@ import com.soham.expensetracker.dto.ActualTransactionRequest;
 import com.soham.expensetracker.dto.CreateAccountRequest;
 import com.soham.expensetracker.entity.AccountEntity;
 import com.soham.expensetracker.entity.AccountType;
+import com.soham.expensetracker.entity.ActualTransactionEntity;
 import com.soham.expensetracker.entity.ActualTxnType;
 import com.soham.expensetracker.entity.CategoryEntity;
 import com.soham.expensetracker.entity.CategoryScope;
+import com.soham.expensetracker.entity.RecurringConfirmationEntity;
+import com.soham.expensetracker.entity.RecurringEntryEntity;
 import com.soham.expensetracker.exception.DuplicateResourceException;
 import com.soham.expensetracker.exception.InvalidRequestException;
 import com.soham.expensetracker.exception.ResourceInUseException;
 import com.soham.expensetracker.repository.AccountRepository;
 import com.soham.expensetracker.repository.ActualTransactionRepository;
 import com.soham.expensetracker.repository.CategoryRepository;
+import com.soham.expensetracker.repository.RecurringConfirmationRepository;
 import com.soham.expensetracker.repository.SubcategoryRepository;
 import com.soham.expensetracker.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -27,6 +31,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -53,7 +58,11 @@ class ActualServiceTest {
     @Mock
     private SubcategoryRepository subcategoryRepository;
     @Mock
+    private RecurringConfirmationRepository recurringConfirmationRepository;
+    @Mock
     private UserRepository userRepository;
+    @Mock
+    private UserTimeService userTimeService;
 
     @InjectMocks
     private ActualService actualService;
@@ -148,22 +157,73 @@ class ActualServiceTest {
     }
 
     @Test
-    void listAccounts_balanceMath_includesTransfers_andFlagsPartialData() {
+    void listAccounts_balanceMath_includesTransfers_andFlagsPartialData_andSeparatesFutureProjection() {
         AccountEntity sbi = account("SBI", new BigDecimal("5000"));
         AccountEntity upi = account("UPI Wallet", null);
+        LocalDate today = LocalDate.of(2026, 8, 20);
+        when(userTimeService.todayFor(USER_ID)).thenReturn(today);
         when(accountRepository.findByUserIdOrderByNameAsc(USER_ID)).thenReturn(List.of(sbi, upi));
         var sbiMovement = mock(ActualTransactionRepository.AccountMovementProjection.class);
         when(sbiMovement.getAccountId()).thenReturn(sbi.getId());
         when(sbiMovement.getTotalInflow()).thenReturn(new BigDecimal("3000"));
         when(sbiMovement.getTotalOutflow()).thenReturn(new BigDecimal("4500"));
-        when(actualTransactionRepository.summarizeAccountMovements(USER_ID)).thenReturn(List.of(sbiMovement));
+        when(sbiMovement.getProjectedInflow()).thenReturn(new BigDecimal("3000"));
+        when(sbiMovement.getProjectedOutflow()).thenReturn(new BigDecimal("5500"));
+        when(actualTransactionRepository.summarizeAccountMovements(USER_ID, today)).thenReturn(List.of(sbiMovement));
 
         AccountsResponse response = actualService.listAccounts(USER_ID, true);
 
         assertThat(response.allStartingBalancesConfigured()).isFalse();
         AccountResponse sbiResponse = response.accounts().get(0);
         assertThat(sbiResponse.currentBalance()).isEqualByComparingTo("3500");
+        assertThat(sbiResponse.projectedBalance()).isEqualByComparingTo("2500");
         assertThat(response.accounts().get(1).currentBalance()).isNull();
+        assertThat(response.accounts().get(1).projectedBalance()).isNull();
+    }
+
+    @Test
+    void listTransactions_accountFilter_matchesIncomingTransfers_andRespectsTypeFilter() {
+        UUID savingsId = UUID.randomUUID();
+        stubOwnedAccount(savingsId);
+        when(actualTransactionRepository.findByAccountInvolvementAndDateBetween(
+                USER_ID, savingsId, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31)))
+                .thenReturn(List.of());
+        when(actualTransactionRepository.findByAccountInvolvementAndTypeAndDateBetween(
+                USER_ID, savingsId, ActualTxnType.TRANSFER, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31)))
+                .thenReturn(List.of());
+
+        actualService.listTransactions(USER_ID, "2026-08", null, savingsId);
+        actualService.listTransactions(USER_ID, "2026-08", ActualTxnType.TRANSFER, savingsId);
+
+        verify(actualTransactionRepository).findByAccountInvolvementAndDateBetween(
+                USER_ID, savingsId, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31));
+        verify(actualTransactionRepository).findByAccountInvolvementAndTypeAndDateBetween(
+                USER_ID, savingsId, ActualTxnType.TRANSFER, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31));
+    }
+
+    @Test
+    void deleteTransaction_reopensLinkedRecurringConfirmation_andRecomputesLatestMonth() {
+        UUID txnId = UUID.randomUUID();
+        ActualTransactionEntity txn = new ActualTransactionEntity();
+        txn.setId(txnId);
+        RecurringEntryEntity template = new RecurringEntryEntity();
+        template.setId(UUID.randomUUID());
+        template.setLastConfirmedMonth(LocalDate.of(2026, 8, 1));
+        RecurringConfirmationEntity confirmation = new RecurringConfirmationEntity();
+        confirmation.setRecurringEntry(template);
+        confirmation.setConfirmedMonth(LocalDate.of(2026, 8, 1));
+
+        when(actualTransactionRepository.findByUserIdAndId(USER_ID, txnId)).thenReturn(Optional.of(txn));
+        when(recurringConfirmationRepository.findByActualTransactionId(txnId)).thenReturn(Optional.of(confirmation));
+        when(recurringConfirmationRepository.findLatestConfirmedMonth(template.getId()))
+                .thenReturn(Optional.of(LocalDate.of(2026, 7, 1)));
+
+        actualService.deleteTransaction(USER_ID, txnId);
+
+        verify(recurringConfirmationRepository).delete(confirmation);
+        verify(recurringConfirmationRepository).flush();
+        verify(actualTransactionRepository).delete(txn);
+        assertThat(template.getLastConfirmedMonth()).isEqualTo(LocalDate.of(2026, 7, 1));
     }
 
     @Test

@@ -1,7 +1,7 @@
 package com.soham.expensetracker.dto;
 
 import com.soham.expensetracker.entity.AccountType;
-import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -17,6 +17,6 @@ public record CreateAccountRequest(
         @NotNull(message = "Account type is required (BANK, CASH, UPI, CARD or OTHER)")
         AccountType accountType,
 
-        @DecimalMin(value = "0.00", message = "Starting balance cannot be negative")
+        @Digits(integer = 12, fraction = 2, message = "Starting balance must have at most 12 digits and 2 decimal places")
         BigDecimal startingBalance) {
 }

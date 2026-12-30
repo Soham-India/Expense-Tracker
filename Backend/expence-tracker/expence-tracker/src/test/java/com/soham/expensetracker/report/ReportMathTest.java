@@ -83,6 +83,45 @@ class ReportMathTest {
     }
 
     @Test
+    void projectMonthEnd_hiddenEarlyInMonth_andAddsFutureEntriesWithoutExtrapolatingThem_M7() {
+        LocalDate start = LocalDate.of(2026, 8, 1);
+        LocalDate end = LocalDate.of(2026, 8, 31);
+
+        // Day 1 with 30,000 planned must NOT show 9,30,000: hidden on days 1..3
+        assertThat(ReportMath.projectMonthEnd(new BigDecimal("30000"), BigDecimal.ZERO,
+                start, end, LocalDate.of(2026, 8, 1))).isNull();
+        assertThat(ReportMath.projectMonthEnd(new BigDecimal("30000"), BigDecimal.ZERO,
+                start, end, LocalDate.of(2026, 8, 3))).isNull();
+        // Future months are also hidden
+        assertThat(ReportMath.projectMonthEnd(BigDecimal.ZERO, new BigDecimal("5000"),
+                start, end, LocalDate.of(2026, 7, 25))).isNull();
+
+        // Day 10: 300 spent to date (30/day * 31 = 930) + 5000 known future entry = 5930.00
+        assertThat(ReportMath.projectMonthEnd(new BigDecimal("300"), new BigDecimal("5000"),
+                start, end, LocalDate.of(2026, 8, 10))).isEqualByComparingTo("5930.00");
+
+        // Past month returns total (toDate + future)
+        assertThat(ReportMath.projectMonthEnd(new BigDecimal("300"), new BigDecimal("5000"),
+                start, end, LocalDate.of(2026, 9, 1))).isEqualByComparingTo("5300.00");
+    }
+
+    @Test
+    void repeatingTotal_countsOneOffBillsOnce_andKeepsDailySpending_M7() {
+        var rent = new ReportMath.DatedAmount(LocalDate.of(2026, 8, 1), new BigDecimal("30000"));
+        var power = new ReportMath.DatedAmount(LocalDate.of(2026, 8, 3), new BigDecimal("2000"));
+        var lunch1 = new ReportMath.DatedAmount(LocalDate.of(2026, 8, 2), new BigDecimal("100"));
+        var lunch2 = new ReportMath.DatedAmount(LocalDate.of(2026, 8, 3), new BigDecimal("150"));
+
+        assertThat(ReportMath.repeatingTotal(List.of())).isEqualByComparingTo("0");
+        assertThat(ReportMath.repeatingTotal(List.of(rent))).isEqualByComparingTo("0");
+        assertThat(ReportMath.repeatingTotal(List.of(rent, power))).isEqualByComparingTo("0");
+        assertThat(ReportMath.repeatingTotal(List.of(lunch1, lunch2))).isEqualByComparingTo("250");
+        assertThat(ReportMath.repeatingTotal(List.of(lunch1, rent, lunch2))).isEqualByComparingTo("250");
+        // Several entries on one day are not a daily habit yet
+        assertThat(ReportMath.repeatingTotal(List.of(power, power))).isEqualByComparingTo("0");
+    }
+
+    @Test
     void topByAmountDesc_largestFirst_tiesNewestFirst() {
         record Txn(String id, BigDecimal amount, LocalDate date) {
         }

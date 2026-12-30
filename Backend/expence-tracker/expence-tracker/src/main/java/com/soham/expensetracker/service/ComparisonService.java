@@ -30,10 +30,11 @@ public class ComparisonService {
 
     private final IdealService idealService;
     private final ActualTransactionRepository actualTransactionRepository;
+    private final UserTimeService userTimeService;
 
     @Transactional(readOnly = true)
     public ComparisonResponse compare(UUID userId, String monthStr) {
-        YearMonth month = PeriodParser.parseOptionalMonth(monthStr);
+        YearMonth month = PeriodParser.parseOptionalMonth(monthStr, () -> userTimeService.currentMonthFor(userId));
 
         IdealSummaryResponse ideal = idealService.summary(userId, month.toString());
 

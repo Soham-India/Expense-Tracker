@@ -274,16 +274,27 @@ export default function ActualPage() {
                       <span className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
                         {a.archived ? "Archived" : "Balance"}
                       </span>
-                      <span
-                        className={cn(
-                          "font-semibold tabular-nums",
-                          bal.configured
-                            ? "text-slate-900 dark:text-slate-100"
-                            : "text-xs font-normal text-slate-400 dark:text-slate-500",
-                        )}
-                      >
-                        {bal.text}
-                      </span>
+                      <div className="text-right">
+                        <span
+                          className={cn(
+                            "font-semibold tabular-nums",
+                            !bal.configured
+                              ? "text-xs font-normal text-slate-400 dark:text-slate-500"
+                              : (a.currentBalance ?? 0) < 0
+                                ? "text-red-600 dark:text-red-400"
+                                : "text-slate-900 dark:text-slate-100",
+                          )}
+                        >
+                          {bal.text}
+                        </span>
+                        {a.projectedBalance != null &&
+                        a.currentBalance != null &&
+                        a.projectedBalance !== a.currentBalance ? (
+                          <p className="text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+                            Projected {formatMoney(a.projectedBalance)}
+                          </p>
+                        ) : null}
+                      </div>
                     </div>
                     <div className="mt-2 flex gap-2 border-t border-slate-100 dark:border-slate-800 pt-2 text-xs">
                       <button

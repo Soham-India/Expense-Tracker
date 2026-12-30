@@ -43,10 +43,11 @@ public class DashboardService {
     private final SplitParticipantRepository splitParticipantRepository;
     private final AccountRepository accountRepository;
     private final PersonRepository personRepository;
+    private final UserTimeService userTimeService;
 
     @Transactional(readOnly = true)
     public DashboardResponse snapshot(UUID userId, String monthStr) {
-        YearMonth month = PeriodParser.parseOptionalMonth(monthStr);
+        YearMonth month = PeriodParser.parseOptionalMonth(monthStr, () -> userTimeService.currentMonthFor(userId));
         String monthLabel = month.toString();
 
         IdealSummaryResponse ideal = idealService.summary(userId, monthLabel);

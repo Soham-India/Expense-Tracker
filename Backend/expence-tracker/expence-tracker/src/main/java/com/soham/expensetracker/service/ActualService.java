@@ -11,8 +11,8 @@ import com.soham.expensetracker.entity.ActualTransactionEntity;
 import com.soham.expensetracker.entity.ActualTxnType;
 import com.soham.expensetracker.entity.CategoryEntity;
 import com.soham.expensetracker.entity.CategoryScope;
+import com.soham.expensetracker.entity.RecurringEntryEntity;
 import com.soham.expensetracker.entity.SubcategoryEntity;
-import com.soham.expensetracker.entity.UserEntity;
 import com.soham.expensetracker.exception.DuplicateResourceException;
 import com.soham.expensetracker.exception.InvalidRequestException;
 import com.soham.expensetracker.exception.ResourceInUseException;
@@ -20,6 +20,7 @@ import com.soham.expensetracker.exception.ResourceNotFoundException;
 import com.soham.expensetracker.repository.AccountRepository;
 import com.soham.expensetracker.repository.ActualTransactionRepository;
 import com.soham.expensetracker.repository.CategoryRepository;
+import com.soham.expensetracker.repository.RecurringConfirmationRepository;
 import com.soham.expensetracker.repository.SubcategoryRepository;
 import com.soham.expensetracker.repository.UserRepository;
 import com.soham.expensetracker.util.EntityVersionCheck;
@@ -45,7 +46,9 @@ public class ActualService {
     private final ActualTransactionRepository actualTransactionRepository;
     private final CategoryRepository categoryRepository;
     private final SubcategoryRepository subcategoryRepository;
+    private final RecurringConfirmationRepository recurringConfirmationRepository;
     private final UserRepository userRepository;
+    private final UserTimeService userTimeService;
 
     @Transactional
     public AccountResponse createAccount(UUID userId, CreateAccountRequest request) {
@@ -58,7 +61,8 @@ public class ActualService {
         account.setName(name);
         account.setAccountType(request.accountType());
         account.setStartingBalance(request.startingBalance());
-        return toResponse(accountRepository.save(account), BigDecimal.ZERO, BigDecimal.ZERO);
+        return toResponse(accountRepository.save(account), BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO);
     }
 
     @Transactional(readOnly = true)
@@ -123,15 +127,18 @@ public class ActualService {
     @Transactional(readOnly = true)
     public List<ActualTransactionResponse> listTransactions(UUID userId, String rawMonth,
                                                             ActualTxnType type, UUID accountId) {
-        YearMonth month = PeriodParser.parseOptionalMonth(rawMonth);
+        YearMonth month = PeriodParser.parseOptionalMonth(rawMonth, () -> userTimeService.currentMonthFor(userId));
         LocalDate start = month.atDay(1);
         LocalDate end = month.atEndOfMonth();
 
         List<ActualTransactionEntity> txns;
         if (accountId != null) {
             getOwned(userId, accountId);
-            txns = actualTransactionRepository.findByUserIdAndAccountIdAndTxnDateBetweenOrderByTxnDateDescIdDesc(
-                    userId, accountId, start, end);
+            txns = type == null
+                    ? actualTransactionRepository.findByAccountInvolvementAndDateBetween(
+                            userId, accountId, start, end)
+                    : actualTransactionRepository.findByAccountInvolvementAndTypeAndDateBetween(
+                            userId, accountId, type, start, end);
         } else if (type != null) {
             txns = actualTransactionRepository.findByUserIdAndTypeAndTxnDateBetweenOrderByTxnDateDescIdDesc(
                     userId, type, start, end);
@@ -157,6 +164,15 @@ public class ActualService {
     public void deleteTransaction(UUID userId, UUID txnId) {
         ActualTransactionEntity txn = actualTransactionRepository.findByUserIdAndId(userId, txnId)
                 .orElseThrow(() -> new ResourceNotFoundException("Actual transaction not found"));
+        recurringConfirmationRepository.findByActualTransactionId(txnId).ifPresent(conf -> {
+            RecurringEntryEntity template = conf.getRecurringEntry();
+            recurringConfirmationRepository.delete(conf);
+            recurringConfirmationRepository.flush();
+            if (template != null) {
+                template.setLastConfirmedMonth(
+                        recurringConfirmationRepository.findLatestConfirmedMonth(template.getId()).orElse(null));
+            }
+        });
         actualTransactionRepository.delete(txn);
     }
 
@@ -236,7 +252,8 @@ public class ActualService {
 
     private Map<UUID, ActualTransactionRepository.AccountMovementProjection> movementsByAccount(UUID userId) {
         Map<UUID, ActualTransactionRepository.AccountMovementProjection> byId = new HashMap<>();
-        for (var movement : actualTransactionRepository.summarizeAccountMovements(userId)) {
+        LocalDate today = userTimeService.todayFor(userId);
+        for (var movement : actualTransactionRepository.summarizeAccountMovements(userId, today)) {
             byId.put(movement.getAccountId(), movement);
         }
         return byId;
@@ -251,22 +268,37 @@ public class ActualService {
         BigDecimal totalOutflow = movement != null && movement.getTotalOutflow() != null
                 ? movement.getTotalOutflow()
                 : BigDecimal.ZERO;
-        return toResponse(account, totalInflow, totalOutflow);
+        BigDecimal projectedInflow = movement != null && movement.getProjectedInflow() != null
+                ? movement.getProjectedInflow()
+                : totalInflow;
+        BigDecimal projectedOutflow = movement != null && movement.getProjectedOutflow() != null
+                ? movement.getProjectedOutflow()
+                : totalOutflow;
+        return toResponse(account, totalInflow, totalOutflow, projectedInflow, projectedOutflow);
     }
 
-    private AccountResponse toResponse(AccountEntity account, BigDecimal totalInflow, BigDecimal totalOutflow) {
-        BigDecimal currentBalance = account.getStartingBalance() == null
+    private AccountResponse toResponse(AccountEntity account,
+                                       BigDecimal totalInflow,
+                                       BigDecimal totalOutflow,
+                                       BigDecimal projectedInflow,
+                                       BigDecimal projectedOutflow) {
+        BigDecimal starting = account.getStartingBalance();
+        BigDecimal currentBalance = starting == null
                 ? null
-                : account.getStartingBalance().add(totalInflow).subtract(totalOutflow);
+                : starting.add(totalInflow).subtract(totalOutflow);
+        BigDecimal projectedBalance = starting == null
+                ? null
+                : starting.add(projectedInflow).subtract(projectedOutflow);
         return new AccountResponse(
                 account.getId(),
                 account.getName(),
                 account.getAccountType(),
-                account.getStartingBalance(),
+                starting,
                 account.isArchived(),
                 totalInflow,
                 totalOutflow,
                 currentBalance,
+                projectedBalance,
                 account.getVersion());
     }
 

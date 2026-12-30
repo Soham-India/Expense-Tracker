@@ -105,6 +105,8 @@ export const idealApi = apiSlice.injectEndpoints({
         "IdealSummary",
         "IdealTransactions",
         "Reports",
+        // Deleting a confirmed recurring entry reopens its month (M14).
+        "Recurring",
         "Comparison",
       ],
     }),

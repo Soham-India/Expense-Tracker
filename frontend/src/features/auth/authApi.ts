@@ -35,6 +35,22 @@ export const authApi = apiSlice.injectEndpoints({
       query: () => "auth/me",
       providesTags: ["User"],
     }),
+    updateTimezone: build.mutation<UserResponse, { timezone: string }>({
+      query: (body) => ({ url: "auth/me/timezone", method: "PUT", body }),
+      invalidatesTags: [
+        "User",
+        "Dashboard",
+        "Reports",
+        "Comparison",
+        "Accounts",
+        "IdealSummary",
+        "IdealTransactions",
+        "ActualTransactions",
+        "SplitExpenses",
+        "Settlements",
+        "Recurring",
+      ],
+    }),
     deleteUserAccount: build.mutation<void, void>({
       query: () => ({ url: "auth/me", method: "DELETE" }),
     }),
@@ -48,5 +64,6 @@ export const {
   useForgotPasswordMutation,
   useResetPasswordMutation,
   useMeQuery,
+  useUpdateTimezoneMutation,
   useDeleteUserAccountMutation,
 } = authApi;

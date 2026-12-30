@@ -81,6 +81,45 @@ class SplitAlgorithmsTest {
     }
 
     @Test
+    void distributeExact_rejectsSubCentSharesThatRoundAboveTotal_M8() {
+        assertThatThrownBy(() -> SplitAlgorithms.distributeExact(new BigDecimal("100.00"),
+                List.of(new BigDecimal("33.335"), new BigDecimal("66.665"))))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("2 decimal places");
+    }
+
+    @Test
+    void distributeEqual_rejectsSubCentTotal_andHandlesTwelveDigitAmountsExactly_M8() {
+        assertThatThrownBy(() -> SplitAlgorithms.distributeEqual(new BigDecimal("0.001"), 2))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("2 decimal places");
+
+        BigDecimal huge = new BigDecimal("999999999999.99");
+        List<BigDecimal> equal = SplitAlgorithms.distributeEqual(huge, 3);
+        assertThat(sum(equal)).isEqualByComparingTo(huge);
+        assertThat(equal).extracting(BigDecimal::toPlainString)
+                .containsExactly("333333333333.33", "333333333333.33", "333333333333.33");
+
+        List<BigDecimal> units = SplitAlgorithms.distributeByUnits(
+                huge, List.of(new BigDecimal("3"), new BigDecimal("2"), new BigDecimal("1")));
+        assertThat(sum(units)).isEqualByComparingTo(huge);
+    }
+
+    @Test
+    void distributePercentage_supportsThreeDecimalsAndRejectsFourDecimals_M8() {
+        List<BigDecimal> shares = SplitAlgorithms.distributePercentage(new BigDecimal("100.00"),
+                List.of(new BigDecimal("33.333"), new BigDecimal("33.333"), new BigDecimal("33.334")));
+        assertThat(sum(shares)).isEqualByComparingTo("100.00");
+        assertThat(shares).extracting(BigDecimal::toPlainString)
+                .containsExactly("33.33", "33.33", "33.34"); // largest remainder gets the spare paisa
+
+        assertThatThrownBy(() -> SplitAlgorithms.distributePercentage(new BigDecimal("100.00"),
+                List.of(new BigDecimal("33.3333"), new BigDecimal("66.6667"))))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("3 decimal places");
+    }
+
+    @Test
     void greedyPairing_singleDebtorCreditor() {
         Map<UUID, BigDecimal> nets = new LinkedHashMap<>();
         UUID payer = UUID.randomUUID();

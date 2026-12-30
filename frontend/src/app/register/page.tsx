@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/Field";
 import { toast } from "@/components/ui/toast";
 import { useRegisterMutation } from "@/features/auth/authApi";
 import { getApiError } from "@/lib/apiError";
+import { browserTimeZone } from "@/lib/dates";
 import { useMounted } from "@/lib/useMounted";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectIsAuthenticated, setCredentials } from "@/store/slices/authSlice";
@@ -54,7 +55,10 @@ export default function RegisterPage() {
 
   async function onSubmit(values: RegisterValues) {
     try {
-      const res = await registerUser(values).unwrap();
+      const res = await registerUser({
+        ...values,
+        timezone: browserTimeZone(),
+      }).unwrap();
       dispatch(
         setCredentials({
           token: res.token,

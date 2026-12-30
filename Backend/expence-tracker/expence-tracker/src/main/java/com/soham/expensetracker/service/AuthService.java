@@ -48,6 +48,7 @@ public class AuthService {
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setDisplayName(request.displayName().trim());
+        user.setTimezone(UserTimeService.normalizeTimezone(request.timezone()));
 
         return buildAuthResponse(createAccount(user));
     }
@@ -66,6 +67,12 @@ public class AuthService {
     /** Signs in with an already verified Google identity, linking or creating the account if needed. */
     @Transactional
     public GoogleAuthResponse loginWithGoogle(GoogleIdentity identity) {
+        return loginWithGoogle(identity, null);
+    }
+
+    /** Signs in with an already verified Google identity, setting timezone when creating a new account. */
+    @Transactional
+    public GoogleAuthResponse loginWithGoogle(GoogleIdentity identity, String timezone) {
         Optional<UserEntity> linked = userRepository.findByGoogleSub(identity.sub());
         if (linked.isPresent()) {
             return GoogleAuthResponse.from(buildAuthResponse(linked.get()), false);
@@ -85,6 +92,7 @@ public class AuthService {
         user.setGoogleSub(identity.sub());
         user.setEmailVerified(true);
         user.setDisplayName(displayNameFor(identity.name(), email));
+        user.setTimezone(UserTimeService.normalizeTimezone(timezone));
         return GoogleAuthResponse.from(buildAuthResponse(createAccount(user)), false);
     }
 
@@ -93,6 +101,15 @@ public class AuthService {
         return userRepository.findById(userId)
                 .map(UserResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+    }
+
+    @Transactional
+    public UserResponse updateTimezone(UUID userId, String rawTimezone) {
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        user.setTimezone(UserTimeService.normalizeTimezone(rawTimezone));
+        userRepository.flush();
+        return UserResponse.from(user);
     }
 
     /**

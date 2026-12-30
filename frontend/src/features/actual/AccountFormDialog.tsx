@@ -14,6 +14,7 @@ import {
 import { getApiError } from "@/lib/apiError";
 import { money } from "@/lib/money";
 import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
+import { SIGNED_AMOUNT_PATTERN } from "@/lib/validation";
 import type { AccountResponse, AccountType } from "@/types/api";
 
 const accountTypes: AccountType[] = ["BANK", "CASH", "UPI", "CARD", "OTHER"];
@@ -23,7 +24,10 @@ const createSchema = z.object({
   accountType: z.enum(["BANK", "CASH", "UPI", "CARD", "OTHER"]),
   startingBalance: z
     .string()
-    .regex(/^\d{0,13}(\.\d{1,2})?$/, "Use digits with up to 2 decimals"),
+    .refine(
+      (v) => v === "" || SIGNED_AMOUNT_PATTERN.test(v),
+      "Use up to 12 digits and 2 decimals (negatives allowed)",
+    ),
   archived: z.boolean(),
 });
 
@@ -149,9 +153,9 @@ function AccountFormBody({
       </Select>
       <Input
         label="Starting balance (optional)"
-        inputMode="decimal"
-        placeholder="e.g. 10000"
-        hint="Current balance stays hidden until this is set."
+        inputMode="text"
+        placeholder="e.g. 10000 or -2500"
+        hint="Negatives allowed (e.g. card debt or overdrawn). Current balance stays hidden until set."
         error={errors.startingBalance?.message}
         {...register("startingBalance")}
       />

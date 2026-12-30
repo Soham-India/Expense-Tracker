@@ -27,13 +27,9 @@ import { IdealEntryForm } from "@/features/ideal/IdealEntryForm";
 import { getApiError } from "@/lib/apiError";
 import { cn } from "@/lib/cn";
 import { downloadCsv } from "@/lib/csv";
-import {
-  currentMonthStr,
-  defaultDateForMonth,
-  formatDateLabel,
-  type MonthString,
-} from "@/lib/dates";
+import { currentMonthStr, defaultDateForMonth, formatDateLabel, type MonthString } from "@/lib/dates";
 import { formatMoney, formatMoneySigned, money } from "@/lib/money";
+import { AMOUNT_PATTERN } from "@/lib/validation";
 import { useAppDispatch } from "@/store/hooks";
 import { openStartMonth } from "@/store/slices/uiSlice";
 import type {
@@ -533,7 +529,7 @@ const startingSchema = z.object({
   startingIncoming: z
     .string()
     .min(1, "Starting incoming is required")
-    .regex(/^\d{1,13}(\.\d{1,2})?$/, "Use digits with up to 2 decimals"),
+    .regex(AMOUNT_PATTERN, "Use up to 12 digits and 2 decimals"),
 });
 
 type StartingValues = z.infer<typeof startingSchema>;

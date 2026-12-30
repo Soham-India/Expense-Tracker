@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
 
 function generateKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -17,17 +17,17 @@ function generateKey(): string {
 export function useIdempotencyKey() {
   const ref = useRef<{ signature: string; key: string } | null>(null);
 
-  function keyFor(payload: unknown): string {
+  const keyFor = useCallback((payload: unknown): string => {
     const signature = JSON.stringify(payload);
     if (!ref.current || ref.current.signature !== signature) {
       ref.current = { signature, key: generateKey() };
     }
     return ref.current.key;
-  }
+  }, []);
 
-  function resetKey() {
+  const resetKey = useCallback(() => {
     ref.current = null;
-  }
+  }, []);
 
   return { keyFor, resetKey };
 }

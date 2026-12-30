@@ -36,6 +36,7 @@ public class AccountLifecycleService {
         deleteByUser("group_members", user.getId());
         deleteByUser("split_groups", user.getId());
         deleteByUser("people", user.getId());
+        deleteByUser("recurring_confirmations", user.getId());
         deleteByUser("recurring_entries", user.getId());
         deleteByUser("ideal_transactions", user.getId());
         deleteByUser("ideal_months", user.getId());

@@ -7,6 +7,7 @@ import { toast } from "@/components/ui/toast";
 import { useGoogleLoginMutation } from "@/features/auth/authApi";
 import { getApiError } from "@/lib/apiError";
 import { cn } from "@/lib/cn";
+import { browserTimeZone } from "@/lib/dates";
 import { useAppDispatch } from "@/store/hooks";
 import { setCredentials } from "@/store/slices/authSlice";
 
@@ -138,7 +139,10 @@ function GoogleSignIn({ clientId }: { clientId: string }) {
     async function handleCredential(credential: string) {
       if (isLoading) return;
       try {
-        const res = await googleLogin({ credential }).unwrap();
+        const res = await googleLogin({
+          credential,
+          timezone: browserTimeZone(),
+        }).unwrap();
         dispatch(
           setCredentials({
             token: res.token,

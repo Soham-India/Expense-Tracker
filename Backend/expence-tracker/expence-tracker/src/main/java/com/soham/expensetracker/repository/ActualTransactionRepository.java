@@ -35,21 +35,51 @@ public interface ActualTransactionRepository extends JpaRepository<ActualTransac
             UUID userId, ActualTxnType type, LocalDate startInclusive, LocalDate endInclusive);
 
     @EntityGraph(attributePaths = {"category", "subcategory", "account", "transferToAccount"})
-    List<ActualTransactionEntity> findByUserIdAndAccountIdAndTxnDateBetweenOrderByTxnDateDescIdDesc(
-            UUID userId, UUID accountId, LocalDate startInclusive, LocalDate endInclusive);
+    @Query("""
+            select t from ActualTransactionEntity t
+            where t.user.id = :userId
+              and (t.account.id = :accountId or t.transferToAccount.id = :accountId)
+              and t.txnDate between :start and :end
+            order by t.txnDate desc, t.id desc
+            """)
+    List<ActualTransactionEntity> findByAccountInvolvementAndDateBetween(
+            @Param("userId") UUID userId,
+            @Param("accountId") UUID accountId,
+            @Param("start") LocalDate start,
+            @Param("end") LocalDate end);
+
+    @EntityGraph(attributePaths = {"category", "subcategory", "account", "transferToAccount"})
+    @Query("""
+            select t from ActualTransactionEntity t
+            where t.user.id = :userId
+              and t.type = :type
+              and (t.account.id = :accountId or t.transferToAccount.id = :accountId)
+              and t.txnDate between :start and :end
+            order by t.txnDate desc, t.id desc
+            """)
+    List<ActualTransactionEntity> findByAccountInvolvementAndTypeAndDateBetween(
+            @Param("userId") UUID userId,
+            @Param("accountId") UUID accountId,
+            @Param("type") ActualTxnType type,
+            @Param("start") LocalDate start,
+            @Param("end") LocalDate end);
 
     @Query(value = """
             SELECT account_id AS accountId,
-                   COALESCE(SUM(inflow), 0) AS totalInflow,
-                   COALESCE(SUM(outflow), 0) AS totalOutflow
+                   COALESCE(SUM(CASE WHEN txn_date <= :asOfDate THEN inflow ELSE 0 END), 0) AS totalInflow,
+                   COALESCE(SUM(CASE WHEN txn_date <= :asOfDate THEN outflow ELSE 0 END), 0) AS totalOutflow,
+                   COALESCE(SUM(inflow), 0) AS projectedInflow,
+                   COALESCE(SUM(outflow), 0) AS projectedOutflow
             FROM (
                 SELECT account_id,
+                       txn_date,
                        CASE WHEN type = 'INCOMING' THEN amount ELSE 0 END AS inflow,
                        CASE WHEN type IN ('OUTGOING', 'TRANSFER') THEN amount ELSE 0 END AS outflow
                 FROM actual_transactions
                 WHERE user_id = :userId AND account_id IS NOT NULL
                 UNION ALL
                 SELECT transfer_to_account_id AS account_id,
+                       txn_date,
                        amount AS inflow,
                        0 AS outflow
                 FROM actual_transactions
@@ -57,7 +87,8 @@ public interface ActualTransactionRepository extends JpaRepository<ActualTransac
             ) movements
             GROUP BY account_id
             """, nativeQuery = true)
-    List<AccountMovementProjection> summarizeAccountMovements(@Param("userId") UUID userId);
+    List<AccountMovementProjection> summarizeAccountMovements(@Param("userId") UUID userId,
+                                                              @Param("asOfDate") LocalDate asOfDate);
 
     @Query("""
             select t.type as type,
@@ -75,6 +106,8 @@ public interface ActualTransactionRepository extends JpaRepository<ActualTransac
         UUID getAccountId();
         BigDecimal getTotalInflow();
         BigDecimal getTotalOutflow();
+        BigDecimal getProjectedInflow();
+        BigDecimal getProjectedOutflow();
     }
 
     interface TypeSummaryProjection {

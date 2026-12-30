@@ -6,7 +6,10 @@ import com.soham.expensetracker.dto.StartIdealMonthRequest;
 import com.soham.expensetracker.entity.CategoryEntity;
 import com.soham.expensetracker.entity.CategoryScope;
 import com.soham.expensetracker.entity.IdealMonthEntity;
+import com.soham.expensetracker.entity.IdealTransactionEntity;
 import com.soham.expensetracker.entity.IdealTxnType;
+import com.soham.expensetracker.entity.RecurringConfirmationEntity;
+import com.soham.expensetracker.entity.RecurringEntryEntity;
 import com.soham.expensetracker.entity.SubcategoryEntity;
 import com.soham.expensetracker.exception.DuplicateResourceException;
 import com.soham.expensetracker.exception.InvalidRequestException;
@@ -14,6 +17,7 @@ import com.soham.expensetracker.exception.ResourceNotFoundException;
 import com.soham.expensetracker.repository.CategoryRepository;
 import com.soham.expensetracker.repository.IdealMonthRepository;
 import com.soham.expensetracker.repository.IdealTransactionRepository;
+import com.soham.expensetracker.repository.RecurringConfirmationRepository;
 import com.soham.expensetracker.repository.SubcategoryRepository;
 import com.soham.expensetracker.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -32,6 +36,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -49,7 +54,11 @@ class IdealServiceTest {
     @Mock
     private SubcategoryRepository subcategoryRepository;
     @Mock
+    private RecurringConfirmationRepository recurringConfirmationRepository;
+    @Mock
     private UserRepository userRepository;
+    @Mock
+    private UserTimeService userTimeService;
 
     @InjectMocks
     private IdealService idealService;
@@ -172,6 +181,31 @@ class IdealServiceTest {
                         request(IdealTxnType.OUTGOING, "100", "2026-09-05")))
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessageContaining("No Ideal month started for 2026-09");
+    }
+
+    @Test
+    void deleteTransaction_reopensLinkedRecurringConfirmation() {
+        UUID txnId = UUID.randomUUID();
+        IdealTransactionEntity txn = new IdealTransactionEntity();
+        txn.setId(txnId);
+        RecurringEntryEntity template = new RecurringEntryEntity();
+        template.setId(UUID.randomUUID());
+        template.setLastConfirmedMonth(AUG_1);
+        RecurringConfirmationEntity conf = new RecurringConfirmationEntity();
+        conf.setRecurringEntry(template);
+        conf.setConfirmedMonth(AUG_1);
+
+        when(idealTransactionRepository.findByUserIdAndId(USER_ID, txnId)).thenReturn(Optional.of(txn));
+        when(recurringConfirmationRepository.findByIdealTransactionId(txnId)).thenReturn(Optional.of(conf));
+        when(recurringConfirmationRepository.findLatestConfirmedMonth(template.getId()))
+                .thenReturn(Optional.empty());
+
+        idealService.deleteTransaction(USER_ID, txnId);
+
+        verify(recurringConfirmationRepository).delete(conf);
+        verify(recurringConfirmationRepository).flush();
+        verify(idealTransactionRepository).delete(txn);
+        assertThat(template.getLastConfirmedMonth()).isNull();
     }
 
     private IdealTransactionRequest request(IdealTxnType type, String amount, String date) {

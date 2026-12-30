@@ -141,6 +141,21 @@ export const splitsApi = apiSlice.injectEndpoints({
       // actualTransactionId is explicitly passed (§3.5).
       invalidatesTags: ["Dashboard", "Settlements", "Balances", "Reports"],
     }),
+    updateSettlement: build.mutation<
+      SettlementResponse,
+      { id: string; body: SettlementRequest }
+    >({
+      query: ({ id, body }) => ({
+        url: `splits/settlements/${id}`,
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["Dashboard", "Settlements", "Balances", "Reports"],
+    }),
+    deleteSettlement: build.mutation<void, string>({
+      query: (id) => ({ url: `splits/settlements/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Dashboard", "Settlements", "Balances", "Reports"],
+    }),
     getBalances: build.query<BalancesResponse, void>({
       query: () => "splits/balances",
       providesTags: ["Balances"],
@@ -165,5 +180,7 @@ export const {
   useDeleteSplitExpenseMutation,
   useGetSettlementsQuery,
   useCreateSettlementMutation,
+  useUpdateSettlementMutation,
+  useDeleteSettlementMutation,
   useGetBalancesQuery,
 } = splitsApi;

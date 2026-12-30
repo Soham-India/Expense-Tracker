@@ -41,7 +41,7 @@ class SchemaAndOwnershipIT extends AbstractPostgresIT {
         List<String> versions = jdbcTemplate.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success = true ORDER BY installed_rank",
                 String.class);
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5");
+        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7");
 
         Integer deadViewCount = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM information_schema.views WHERE table_schema = 'public' AND table_name = 'v_settlement_ledger'",
@@ -60,7 +60,7 @@ class SchemaAndOwnershipIT extends AbstractPostgresIT {
                 "idx_accounts_user",
                 "idx_split_participants_expense");
 
-        // E10: missing FK & hot lookup indexes created
+        // E10 + V6: missing FK & hot lookup indexes created
         assertThat(indexes).contains(
                 "idx_ideal_txn_subcategory",
                 "idx_actual_txn_subcategory",
@@ -70,7 +70,23 @@ class SchemaAndOwnershipIT extends AbstractPostgresIT {
                 "idx_settlements_actual_transaction",
                 "idx_recurring_entries_category",
                 "idx_recurring_entries_subcategory",
-                "idx_recurring_entries_account");
+                "idx_recurring_entries_account",
+                "idx_recurring_conf_user_month",
+                "idx_recurring_conf_ideal_txn",
+                "idx_recurring_conf_actual_txn",
+                "uq_recurring_confirmations_template_month",
+                "uq_recurring_entries_user_id",
+                "uq_ideal_transactions_user_id");
+
+        List<String> userColumns = jdbcTemplate.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'users'",
+                String.class);
+        assertThat(userColumns).contains("timezone");
+
+        List<String> settlementColumns = jdbcTemplate.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'settlements'",
+                String.class);
+        assertThat(settlementColumns).contains("version", "updated_at");
     }
 
     @Test

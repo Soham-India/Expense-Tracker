@@ -1,7 +1,8 @@
 package com.soham.expensetracker.service;
 
 import com.soham.expensetracker.dto.BalancesResponse;
-import com.soham.expensetracker.dto.CreatePersonRequest;
+import com.soham.expensetracker.dto.SettlementRequest;
+import com.soham.expensetracker.dto.SettlementResponse;
 import com.soham.expensetracker.dto.SplitExpenseRequest;
 import com.soham.expensetracker.dto.SplitExpenseResponse;
 import com.soham.expensetracker.entity.PersonEntity;
@@ -9,6 +10,7 @@ import com.soham.expensetracker.entity.SettlementEntity;
 import com.soham.expensetracker.entity.SplitExpenseEntity;
 import com.soham.expensetracker.entity.SplitMethod;
 import com.soham.expensetracker.entity.SplitParticipantEntity;
+import com.soham.expensetracker.exception.ConflictException;
 import com.soham.expensetracker.exception.InvalidRequestException;
 import com.soham.expensetracker.repository.ActualTransactionRepository;
 import com.soham.expensetracker.repository.GroupMemberRepository;
@@ -40,6 +42,7 @@ import static org.mockito.Mockito.when;
 class SplitServiceTest {
 
     private static final UUID USER_ID = UUID.randomUUID();
+    private static final LocalDate TODAY = LocalDate.of(2026, 7, 15);
 
     @Mock
     private PersonRepository personRepository;
@@ -57,6 +60,8 @@ class SplitServiceTest {
     private ActualTransactionRepository actualTransactionRepository;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private UserTimeService userTimeService;
 
     @InjectMocks
     private SplitService splitService;
@@ -125,10 +130,11 @@ class SplitServiceTest {
         var aliceNet = participantProjection(expenseId, alice.getId(), "33.34", "100.00");
         var settlement = settlementProjection(self.getId(), alice.getId(), "90.00");
 
+        when(userTimeService.todayFor(USER_ID)).thenReturn(TODAY);
         when(personRepository.findByUserIdAndSelfTrue(USER_ID)).thenReturn(Optional.of(self));
-        when(splitParticipantRepository.findNetsNeedingPairing(USER_ID))
+        when(splitParticipantRepository.findNetsNeedingPairingUpTo(USER_ID, TODAY))
                 .thenReturn(List.of(selfNet, aliceNet));
-        when(settlementRepository.sumByPairForUser(USER_ID))
+        when(settlementRepository.sumByPairForUserUpTo(USER_ID, TODAY))
                 .thenReturn(List.of(settlement));
         when(personRepository.findByUserIdOrderByNameAsc(USER_ID)).thenReturn(List.of(self, alice));
 
@@ -147,6 +153,124 @@ class SplitServiceTest {
             assertThat(pair.toPersonId()).isEqualTo(self.getId());
             assertThat(pair.amount()).isEqualByComparingTo(expectedNet);
         });
+    }
+
+    @Test
+    void createExpense_blankOrPartialPaidAmounts_rejected_M1() {
+        PersonEntity self = person("Me", true, false);
+        PersonEntity alice = person("Alice", false, false);
+        PersonEntity bob = person("Bob", false, false);
+        when(personRepository.findByUserIdAndId(USER_ID, self.getId())).thenReturn(Optional.of(self));
+        when(personRepository.findByUserIdAndId(USER_ID, alice.getId())).thenReturn(Optional.of(alice));
+        when(personRepository.findByUserIdAndId(USER_ID, bob.getId())).thenReturn(Optional.of(bob));
+        when(userRepository.getReferenceById(USER_ID)).thenReturn(new com.soham.expensetracker.entity.UserEntity());
+
+        var blankPaid = new SplitExpenseRequest(null, self.getId(), "Dinner",
+                new BigDecimal("900.00"), SplitMethod.EQUAL, LocalDate.of(2026, 8, 15),
+                List.of(
+                        new SplitExpenseRequest.ParticipantInput(self.getId(), null, null),
+                        new SplitExpenseRequest.ParticipantInput(alice.getId(), null, null),
+                        new SplitExpenseRequest.ParticipantInput(bob.getId(), null, null)));
+
+        assertThatThrownBy(() -> splitService.createExpense(USER_ID, blankPaid))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("Sum of paid amounts");
+
+        var partialPaid = new SplitExpenseRequest(null, self.getId(), "Dinner",
+                new BigDecimal("900.00"), SplitMethod.EQUAL, LocalDate.of(2026, 8, 15),
+                List.of(
+                        new SplitExpenseRequest.ParticipantInput(self.getId(), new BigDecimal("500.00"), null),
+                        new SplitExpenseRequest.ParticipantInput(alice.getId(), BigDecimal.ZERO, null),
+                        new SplitExpenseRequest.ParticipantInput(bob.getId(), BigDecimal.ZERO, null)));
+
+        assertThatThrownBy(() -> splitService.createExpense(USER_ID, partialPaid))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("Sum of paid amounts");
+    }
+
+    @Test
+    void updateExpense_keepsExistingArchivedParticipant_blocksNewArchivedParticipant_M6() {
+        PersonEntity self = person("Me", true, false);
+        PersonEntity bob = person("Bob", false, true);
+        PersonEntity carol = person("Carol", false, true);
+        SplitExpenseEntity expense = new SplitExpenseEntity();
+        expense.setId(UUID.randomUUID());
+        expense.setVersion(0L);
+        SplitParticipantEntity existingSelf = new SplitParticipantEntity();
+        existingSelf.setPerson(self);
+        SplitParticipantEntity existingBob = new SplitParticipantEntity();
+        existingBob.setPerson(bob);
+
+        when(splitExpenseRepository.findByUserIdAndId(USER_ID, expense.getId())).thenReturn(Optional.of(expense));
+        when(splitParticipantRepository.findBySplitExpenseIdOrderByCreatedAtAscIdAsc(expense.getId()))
+                .thenReturn(List.of(existingSelf, existingBob));
+        when(personRepository.findByUserIdAndId(USER_ID, self.getId())).thenReturn(Optional.of(self));
+        when(personRepository.findByUserIdAndId(USER_ID, bob.getId())).thenReturn(Optional.of(bob));
+        when(splitParticipantRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var validEdit = new SplitExpenseRequest(null, self.getId(), "Updated typo",
+                new BigDecimal("100.00"), SplitMethod.EQUAL, LocalDate.of(2026, 8, 15),
+                List.of(
+                        new SplitExpenseRequest.ParticipantInput(self.getId(), new BigDecimal("100.00"), null),
+                        new SplitExpenseRequest.ParticipantInput(bob.getId(), BigDecimal.ZERO, null)),
+                0L);
+
+        SplitExpenseResponse response = splitService.updateExpense(USER_ID, expense.getId(), validEdit);
+        assertThat(response.participants()).hasSize(2);
+        assertThat(response.participants().get(1).shareAmount()).isEqualByComparingTo("50.00");
+
+        when(personRepository.findByUserIdAndId(USER_ID, carol.getId())).thenReturn(Optional.of(carol));
+        var addingNewArchived = new SplitExpenseRequest(null, self.getId(), "Bad add",
+                new BigDecimal("100.00"), SplitMethod.EQUAL, LocalDate.of(2026, 8, 15),
+                List.of(
+                        new SplitExpenseRequest.ParticipantInput(self.getId(), new BigDecimal("100.00"), null),
+                        new SplitExpenseRequest.ParticipantInput(carol.getId(), BigDecimal.ZERO, null)),
+                0L);
+
+        assertThatThrownBy(() -> splitService.updateExpense(USER_ID, expense.getId(), addingNewArchived))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("archived");
+    }
+
+    @Test
+    void updateAndDeleteSettlement_editsAmount_checksVersion_andDeletes_M5() {
+        PersonEntity self = person("Me", true, false);
+        PersonEntity alice = person("Alice", false, false);
+        SettlementEntity settlement = new SettlementEntity();
+        settlement.setId(UUID.randomUUID());
+        settlement.setFromPerson(self);
+        settlement.setToPerson(alice);
+        settlement.setAmount(new BigDecimal("5000.00"));
+        settlement.setSettlementDate(LocalDate.of(2026, 8, 10));
+        settlement.setVersion(1L);
+
+        when(settlementRepository.findByUserIdAndId(USER_ID, settlement.getId()))
+                .thenReturn(Optional.of(settlement));
+        when(personRepository.findByUserIdAndId(USER_ID, self.getId())).thenReturn(Optional.of(self));
+        when(personRepository.findByUserIdAndId(USER_ID, alice.getId())).thenReturn(Optional.of(alice));
+
+        var fixTypo = new SettlementRequest(self.getId(), alice.getId(), new BigDecimal("500.00"),
+                LocalDate.of(2026, 8, 10), "Fixed typo", null, 1L);
+        SettlementResponse updated = splitService.updateSettlement(USER_ID, settlement.getId(), fixTypo);
+        assertThat(updated.amount()).isEqualByComparingTo("500.00");
+        assertThat(updated.note()).isEqualTo("Fixed typo");
+
+        var stale = new SettlementRequest(self.getId(), alice.getId(), new BigDecimal("600.00"),
+                LocalDate.of(2026, 8, 10), null, null, 0L);
+        assertThatThrownBy(() -> splitService.updateSettlement(USER_ID, settlement.getId(), stale))
+                .isInstanceOf(ConflictException.class);
+
+        splitService.deleteSettlement(USER_ID, settlement.getId());
+        org.mockito.Mockito.verify(settlementRepository).delete(settlement);
+    }
+
+    @Test
+    void createSettlement_rejectsMoreThanTwoDecimalPlaces_M8() {
+        var req = new SettlementRequest(UUID.randomUUID(), UUID.randomUUID(),
+                new BigDecimal("0.001"), LocalDate.of(2026, 8, 10), null, null);
+        assertThatThrownBy(() -> splitService.createSettlement(USER_ID, req))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("decimal places");
     }
 
     private PersonEntity person(String name, boolean self, boolean archived) {

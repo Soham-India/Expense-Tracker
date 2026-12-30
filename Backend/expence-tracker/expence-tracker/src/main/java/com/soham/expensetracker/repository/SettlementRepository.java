@@ -25,17 +25,21 @@ public interface SettlementRepository extends JpaRepository<SettlementEntity, UU
                    s.toPerson.id as toPersonId,
                    coalesce(sum(s.amount), 0) as totalAmount
             from SettlementEntity s
-            where s.user.id = :userId
+            where s.user.id = :userId and s.settlementDate <= :asOfDate
             group by s.fromPerson.id, s.toPerson.id
             """)
-    List<PairTotalProjection> sumByPairForUser(@Param("userId") UUID userId);
+    List<PairTotalProjection> sumByPairForUserUpTo(@Param("userId") UUID userId,
+                                                   @Param("asOfDate") LocalDate asOfDate);
 
     @Query("""
             select coalesce(sum(s.amount), 0)
             from SettlementEntity s
             where s.user.id = :userId and s.fromPerson.id = :fromPersonId
+              and s.settlementDate <= :asOfDate
             """)
-    BigDecimal sumAmountPaidByPerson(@Param("userId") UUID userId, @Param("fromPersonId") UUID fromPersonId);
+    BigDecimal sumAmountPaidByPersonUpTo(@Param("userId") UUID userId,
+                                         @Param("fromPersonId") UUID fromPersonId,
+                                         @Param("asOfDate") LocalDate asOfDate);
 
     interface PairTotalProjection {
         UUID getFromPersonId();

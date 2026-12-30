@@ -88,6 +88,8 @@ class MigrationUpgradeIT extends AbstractPostgresIT {
         assertThat(db.queryForObject("select count(*) from split_participants where user_id = "
                 + "'00000000-0000-0000-0000-00000000000a'", Integer.class)).isEqualTo(2);
         assertThat(db.queryForObject("select sum(version) from actual_transactions", Integer.class)).isZero();
+        // V7: accounts from before time zones existed are "unknown", so the app can fill them in
+        assertThat(db.queryForObject("select count(timezone) from users", Integer.class)).isZero();
     }
 
     @Test

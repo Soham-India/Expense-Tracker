@@ -104,6 +104,22 @@ class ConcurrencyAndIntegrityIT extends AbstractPostgresIT {
     }
 
     @Test
+    void simultaneousRecurringConfirmations_letExactlyOneThrough_M2() throws Exception {
+        String body = """
+                {"domain":"ACTUAL","type":"OUTGOING","amount":50,"description":"Fiber","dayOfMonth":5}""";
+        JsonNode template = create("/api/recurring", body);
+        String templateId = template.get("id").asText();
+        String url = "/api/recurring/" + templateId + "/confirm";
+        List<Reply> replies = race(6, i -> send(post(url), "{\"month\":\"2026-08\"}"));
+        assertThat(replies).filteredOn(r -> r.status() == 200).hasSize(1);
+        assertThat(replies).filteredOn(r -> r.status() == 409).hasSize(5);
+        assertThat(transactionCount()).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from recurring_confirmations where recurring_entry_id = ?::uuid",
+                Integer.class, templateId)).isEqualTo(1);
+    }
+
+    @Test
     void simultaneousEditsOfTheSameVersion_letExactlyOneThrough() throws Exception {
         JsonNode txn = create("/api/actual/transactions", TXN);
         String url = "/api/actual/transactions/" + txn.get("id").asText();
@@ -142,6 +158,10 @@ class ConcurrencyAndIntegrityIT extends AbstractPostgresIT {
                 "{\"name\":\"P%s\",\"archived\":false%s}");
         assertStaleRejected("splits/groups/" + create("/api/splits/groups", "{\"name\":\"G\"}").get("id").asText(),
                 "{\"name\":\"G%s\",\"status\":\"ACTIVE\"%s}");
+        String settlee = create("/api/splits/people", "{\"name\":\"Settlee\"}").get("id").asText();
+        String settlement = "{\"fromPersonId\":\"" + self + "\",\"toPersonId\":\"" + settlee
+                + "\",\"amount\":%s,\"date\":\"2026-08-02\"%s}";
+        assertStaleRejected("splits/settlements/" + idOf("splits/settlements", settlement), settlement);
         assertStaleRejected("splits/expenses/" + idOf("splits/expenses", split), split);
         assertStaleRejected("recurring/" + idOf("recurring", recurring), recurring);
     }

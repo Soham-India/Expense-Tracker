@@ -12,6 +12,7 @@ import java.util.UUID;
  */
 public record ActualMonthlyReport(
         String month,
+        LocalDate balanceAsOf,
         CashFlowOverview cashFlowOverview,
         SideAnalysis incomeAnalysis,
         SideAnalysis expenseAnalysis,
@@ -26,6 +27,20 @@ public record ActualMonthlyReport(
         List<CategoryTrend> categoryTrends,
         List<CashFlowTrend> cashFlowTrends,
         List<String> keyInsights) {
+
+    public ActualMonthlyReport(String month, CashFlowOverview cashFlowOverview,
+                               SideAnalysis incomeAnalysis, SideAnalysis expenseAnalysis,
+                               List<CategorySlice> categoryBreakdown, List<AccountSlice> accountAnalysis,
+                               boolean allStartingBalancesConfigured, List<MethodSlice> paymentMethodAnalysis,
+                               TransactionCounts transactionCount, List<DailyFlow> dailyCashFlow,
+                               List<LargeTransaction> largestTransactions, PreviousComparison previousMonthComparison,
+                               List<CategoryTrend> categoryTrends, List<CashFlowTrend> cashFlowTrends,
+                               List<String> keyInsights) {
+        this(month, null, cashFlowOverview, incomeAnalysis, expenseAnalysis, categoryBreakdown,
+                accountAnalysis, allStartingBalancesConfigured, paymentMethodAnalysis,
+                transactionCount, dailyCashFlow, largestTransactions, previousMonthComparison,
+                categoryTrends, cashFlowTrends, keyInsights);
+    }
 
     public record CashFlowOverview(BigDecimal moneyIn, BigDecimal moneyOut,
                                    BigDecimal netCashFlow, long txnCount) {
@@ -60,7 +75,13 @@ public record ActualMonthlyReport(
 
     public record PreviousComparison(String previousMonth,
                                      BigDecimal previousIn, BigDecimal previousOut,
-                                     BigDecimal inDelta, BigDecimal outDelta) {
+                                     BigDecimal inDelta, BigDecimal outDelta,
+                                     boolean monthToDate, Integer comparedDays) {
+
+        public PreviousComparison(String previousMonth, BigDecimal previousIn, BigDecimal previousOut,
+                                  BigDecimal inDelta, BigDecimal outDelta) {
+            this(previousMonth, previousIn, previousOut, inDelta, outDelta, false, null);
+        }
     }
 
     public record CategoryTrend(String category, List<MonthPoint> months) {

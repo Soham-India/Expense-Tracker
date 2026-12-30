@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/Modal";
 import { toast } from "@/components/ui/toast";
 import {
   useDeleteGroupMutation,
+  useDeleteSettlementMutation,
   useDeleteSplitExpenseMutation,
 } from "@/features/splits/splitsApi";
 import { BalancesTab } from "@/features/splits/BalancesTab";
@@ -23,7 +24,7 @@ import { getApiError } from "@/lib/apiError";
 import { cn } from "@/lib/cn";
 import { currentMonthStr, defaultDateForMonth } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import type { GroupResponse, SplitExpenseResponse } from "@/types/api";
+import type { GroupResponse, SettlementResponse, SplitExpenseResponse } from "@/types/api";
 
 type Tab = "expenses" | "balances" | "groups" | "settlements";
 
@@ -47,6 +48,8 @@ export default function SplitsPage() {
     to?: string;
     amount?: number;
   }>({});
+  const [editingSettlement, setEditingSettlement] = useState<SettlementResponse | null>(null);
+  const [deletingSettlement, setDeletingSettlement] = useState<SettlementResponse | null>(null);
   const [groupCreateOpen, setGroupCreateOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<GroupResponse | null>(null);
   const [deletingGroup, setDeletingGroup] = useState<GroupResponse | null>(null);
@@ -134,6 +137,8 @@ export default function SplitsPage() {
             month={month}
             onShiftMonth={shiftMonth}
             onRecord={() => openSettlement()}
+            onEdit={setEditingSettlement}
+            onDelete={setDeletingSettlement}
           />
         ) : null}
       </div>
@@ -173,13 +178,23 @@ export default function SplitsPage() {
         onClose={() => setDeletingExpense(null)}
       />
 
-      {/* Settlement */}
+      {/* Settlement create/edit/delete */}
       <SettlementFormDialog
         open={settlementOpen}
         onClose={() => setSettlementOpen(false)}
         defaultFromPersonId={settlementDefaults.from}
         defaultToPersonId={settlementDefaults.to}
         defaultAmount={settlementDefaults.amount}
+      />
+      <SettlementFormDialog
+        key={editingSettlement?.id ?? "edit-settlement"}
+        open={!!editingSettlement}
+        onClose={() => setEditingSettlement(null)}
+        settlement={editingSettlement ?? undefined}
+      />
+      <DeleteSettlementDialog
+        settlement={deletingSettlement}
+        onClose={() => setDeletingSettlement(null)}
       />
 
       {/* Group create/edit/delete */}
@@ -227,6 +242,36 @@ function DeleteExpenseDialog({
       loading={isLoading}
       title="Delete split expense?"
       message={`"${expense?.description ?? "This expense"}" (${formatMoney(expense?.totalAmount ?? 0)}) and all its shares will be removed. This cannot be undone.`}
+    />
+  );
+}
+
+function DeleteSettlementDialog({
+  settlement,
+  onClose,
+}: {
+  settlement: SettlementResponse | null;
+  onClose: () => void;
+}) {
+  const [deleteSettlement, { isLoading }] = useDeleteSettlementMutation();
+  async function onConfirm() {
+    if (!settlement) return;
+    try {
+      await deleteSettlement(settlement.id).unwrap();
+      toast.success("Settlement deleted");
+      onClose();
+    } catch (err) {
+      toast.error(getApiError(err).message);
+    }
+  }
+  return (
+    <ConfirmDialog
+      open={!!settlement}
+      onClose={onClose}
+      onConfirm={onConfirm}
+      loading={isLoading}
+      title="Delete settlement?"
+      message={`Settlement from ${settlement?.fromPersonName ?? ""} to ${settlement?.toPersonName ?? ""} (${formatMoney(settlement?.amount ?? 0)}) will be removed and balances recalculated.`}
     />
   );
 }

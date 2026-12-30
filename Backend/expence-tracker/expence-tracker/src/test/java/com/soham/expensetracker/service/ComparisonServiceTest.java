@@ -29,6 +29,8 @@ class ComparisonServiceTest {
     private IdealService idealService;
     @Mock
     private ActualTransactionRepository actualTransactionRepository;
+    @Mock
+    private UserTimeService userTimeService;
 
     @InjectMocks
     private ComparisonService comparisonService;
