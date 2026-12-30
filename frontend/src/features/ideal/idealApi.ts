@@ -23,7 +23,13 @@ export const idealApi = apiSlice.injectEndpoints({
     }),
     startIdealMonth: build.mutation<IdealMonthResponse, StartIdealMonthRequest>({
       query: (body) => ({ url: "ideal/months", method: "POST", body }),
-      invalidatesTags: ["Dashboard", "IdealMonth", "IdealSummary"],
+      invalidatesTags: [
+        "Dashboard",
+        "IdealMonth",
+        "IdealSummary",
+        "Reports",
+        "Comparison",
+      ],
     }),
     updateIdealMonth: build.mutation<
       IdealMonthResponse,
@@ -34,7 +40,13 @@ export const idealApi = apiSlice.injectEndpoints({
         method: "PUT",
         body,
       }),
-      invalidatesTags: ["Dashboard", "IdealMonth", "IdealSummary"],
+      invalidatesTags: [
+        "Dashboard",
+        "IdealMonth",
+        "IdealSummary",
+        "Reports",
+        "Comparison",
+      ],
     }),
     getIdealSummary: build.query<IdealSummaryResponse, MonthString>({
       query: (month) => `ideal/summary?month=${month}`,
@@ -58,7 +70,13 @@ export const idealApi = apiSlice.injectEndpoints({
       IdealTransactionRequest
     >({
       query: (body) => ({ url: "ideal/transactions", method: "POST", body }),
-      invalidatesTags: ["Dashboard", "IdealSummary", "IdealTransactions"],
+      invalidatesTags: [
+        "Dashboard",
+        "IdealSummary",
+        "IdealTransactions",
+        "Reports",
+        "Comparison",
+      ],
     }),
     updateIdealTransaction: build.mutation<
       IdealTransactionResponse,
@@ -69,11 +87,23 @@ export const idealApi = apiSlice.injectEndpoints({
         method: "PUT",
         body,
       }),
-      invalidatesTags: ["Dashboard", "IdealSummary", "IdealTransactions"],
+      invalidatesTags: [
+        "Dashboard",
+        "IdealSummary",
+        "IdealTransactions",
+        "Reports",
+        "Comparison",
+      ],
     }),
     deleteIdealTransaction: build.mutation<void, string>({
       query: (id) => ({ url: `ideal/transactions/${id}`, method: "DELETE" }),
-      invalidatesTags: ["Dashboard", "IdealSummary", "IdealTransactions"],
+      invalidatesTags: [
+        "Dashboard",
+        "IdealSummary",
+        "IdealTransactions",
+        "Reports",
+        "Comparison",
+      ],
     }),
   }),
 });

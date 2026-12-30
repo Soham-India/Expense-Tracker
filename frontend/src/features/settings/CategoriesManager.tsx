@@ -6,8 +6,9 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { Input, Select } from "@/components/ui/Field";
-import { Modal } from "@/components/ui/Modal";
+import { Modal, useModalDirty } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/toast";
 import {
@@ -39,7 +40,13 @@ const categorySchema = z.object({
 type CategoryValues = z.infer<typeof categorySchema>;
 
 export function CategoriesManager() {
-  const { data: categories = [], isLoading } = useGetCategoriesQuery();
+  const {
+    data: categories = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useGetCategoriesQuery();
   const [reorder, { isLoading: reordering }] = useReorderCategoriesMutation();
   const [deleteCategory, { isLoading: deletingCat }] =
     useDeleteCategoryMutation();
@@ -137,6 +144,12 @@ export function CategoriesManager() {
           <Skeleton className="h-16 w-full rounded-xl" />
           <Skeleton className="h-16 w-full rounded-xl" />
           <Skeleton className="h-16 w-full rounded-xl" />
+        </div>
+      ) : isError ? (
+        <ErrorPanel error={error} onRetry={refetch} />
+      ) : categories.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+          No categories yet — add one to organize your entries.
         </div>
       ) : (
         <ul className="space-y-2">
@@ -302,6 +315,25 @@ function CategoryDialog({
   onClose: () => void;
   category?: CategoryResponse;
 }) {
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={category ? "Edit category" : "Add category"}
+      width="sm:max-w-md"
+    >
+      <CategoryFormBody onClose={onClose} category={category} />
+    </Modal>
+  );
+}
+
+function CategoryFormBody({
+  onClose,
+  category,
+}: {
+  onClose: () => void;
+  category?: CategoryResponse;
+}) {
   const [createCategory, { isLoading: creating }] = useCreateCategoryMutation();
   const [updateCategory, { isLoading: updating }] = useUpdateCategoryMutation();
   const isLoading = creating || updating;
@@ -310,7 +342,7 @@ function CategoryDialog({
     register,
     handleSubmit,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<CategoryValues>({
     resolver: zodResolver(categorySchema),
     defaultValues: {
@@ -319,6 +351,8 @@ function CategoryDialog({
       hidden: category?.hidden ?? false,
     },
   });
+
+  useModalDirty(isDirty);
 
   async function onSubmit(values: CategoryValues) {
     try {
@@ -353,51 +387,44 @@ function CategoryDialog({
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={category ? "Edit category" : "Add category"}
-      width="sm:max-w-md"
-    >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        <Input
-          label="Name"
-          required
-          maxLength={80}
-          placeholder="e.g. Food"
-          autoFocus
-          error={errors.name?.message}
-          {...register("name")}
-        />
-        <Select label="Scope" {...register("scope")}>
-          <option value="BOTH">Both (Ideal + Actual)</option>
-          <option value="IDEAL">Ideal only</option>
-          <option value="ACTUAL">Actual only</option>
-        </Select>
-        {category ? (
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2.5 text-sm">
-            <input
-              type="checkbox"
-              className="size-4 accent-slate-700"
-              {...register("hidden")}
-            />
-            <span className="text-slate-700 dark:text-slate-300">
-              Hidden
-              <span className="ml-1.5 text-xs text-slate-400 dark:text-slate-500">
-                (kept for history; excluded from pickers)
-              </span>
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <Input
+        label="Name"
+        required
+        maxLength={80}
+        placeholder="e.g. Food"
+        autoFocus
+        error={errors.name?.message}
+        {...register("name")}
+      />
+      <Select label="Scope" {...register("scope")}>
+        <option value="BOTH">Both (Ideal + Actual)</option>
+        <option value="IDEAL">Ideal only</option>
+        <option value="ACTUAL">Actual only</option>
+      </Select>
+      {category ? (
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2.5 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-slate-700"
+            {...register("hidden")}
+          />
+          <span className="text-slate-700 dark:text-slate-300">
+            Hidden
+            <span className="ml-1.5 text-xs text-slate-400 dark:text-slate-500">
+              (kept for history; excluded from pickers)
             </span>
-          </label>
-        ) : null}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={isLoading}>
-            {category ? "Save" : "Create"}
-          </Button>
-        </div>
-      </form>
-    </Modal>
+          </span>
+        </label>
+      ) : null}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" loading={isLoading}>
+          {category ? "Save" : "Create"}
+        </Button>
+      </div>
+    </form>
   );
 }

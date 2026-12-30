@@ -5,6 +5,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea } from "@/components/ui/Field";
+import { useModalDirty } from "@/components/ui/Modal";
 import { toast } from "@/components/ui/toast";
 import { useGetCategoriesQuery } from "@/features/categories/categoriesApi";
 import {
@@ -74,7 +75,7 @@ export function IdealEntryForm({
     setError,
     watch,
     setValue,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -87,6 +88,8 @@ export function IdealEntryForm({
       notes: prefill?.notes ?? "",
     },
   });
+
+  useModalDirty(isDirty);
 
   const type = watch("type");
   const categoryId = watch("categoryId");
@@ -168,7 +171,7 @@ export function IdealEntryForm({
             type="button"
             role="radio"
             aria-checked={type === opt.value}
-            onClick={() => setValue("type", opt.value)}
+            onClick={() => setValue("type", opt.value, { shouldDirty: true })}
             className={cn(
               "rounded-lg border px-3 py-2 text-sm font-medium transition-colors cursor-pointer",
               type === opt.value

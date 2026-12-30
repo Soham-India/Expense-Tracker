@@ -29,7 +29,7 @@ export const actualApi = apiSlice.injectEndpoints({
     }),
     createAccount: build.mutation<AccountResponse, CreateAccountRequest>({
       query: (body) => ({ url: "actual/accounts", method: "POST", body }),
-      invalidatesTags: ["Accounts"],
+      invalidatesTags: ["Accounts", "Reports"],
     }),
     updateAccount: build.mutation<
       AccountResponse,
@@ -40,11 +40,11 @@ export const actualApi = apiSlice.injectEndpoints({
         method: "PUT",
         body,
       }),
-      invalidatesTags: ["Accounts"],
+      invalidatesTags: ["Accounts", "Reports"],
     }),
     deleteAccount: build.mutation<void, string>({
       query: (id) => ({ url: `actual/accounts/${id}`, method: "DELETE" }),
-      invalidatesTags: ["Accounts"],
+      invalidatesTags: ["Accounts", "Reports"],
     }),
     getActualTransactions: build.query<
       ActualTransactionResponse[],
@@ -65,7 +65,13 @@ export const actualApi = apiSlice.injectEndpoints({
       ActualTransactionRequest
     >({
       query: (body) => ({ url: "actual/transactions", method: "POST", body }),
-      invalidatesTags: ["Dashboard", "ActualTransactions", "Accounts"],
+      invalidatesTags: [
+        "Dashboard",
+        "ActualTransactions",
+        "Accounts",
+        "Reports",
+        "Comparison",
+      ],
     }),
     updateActualTransaction: build.mutation<
       ActualTransactionResponse,
@@ -76,11 +82,23 @@ export const actualApi = apiSlice.injectEndpoints({
         method: "PUT",
         body,
       }),
-      invalidatesTags: ["Dashboard", "ActualTransactions", "Accounts"],
+      invalidatesTags: [
+        "Dashboard",
+        "ActualTransactions",
+        "Accounts",
+        "Reports",
+        "Comparison",
+      ],
     }),
     deleteActualTransaction: build.mutation<void, string>({
       query: (id) => ({ url: `actual/transactions/${id}`, method: "DELETE" }),
-      invalidatesTags: ["Dashboard", "ActualTransactions", "Accounts"],
+      invalidatesTags: [
+        "Dashboard",
+        "ActualTransactions",
+        "Accounts",
+        "Reports",
+        "Comparison",
+      ],
     }),
   }),
 });

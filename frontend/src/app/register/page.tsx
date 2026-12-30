@@ -85,7 +85,7 @@ export default function RegisterPage() {
           Already have an account?{" "}
           <Link
             href="/login"
-            className="font-medium text-brand hover:underline"
+            className="font-medium text-link hover:underline"
           >
             Log in
           </Link>

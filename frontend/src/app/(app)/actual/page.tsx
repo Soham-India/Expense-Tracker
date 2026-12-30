@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   addMonths,
   format,
@@ -16,8 +16,11 @@ import {
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { Modal } from "@/components/ui/Modal";
+import { DEFAULT_PAGE_SIZE, PaginationBar } from "@/components/ui/PaginationBar";
 import { RowActions, rowActionsCell, rowGrid } from "@/components/ui/RowActions";
+import { SearchInput } from "@/components/ui/SearchInput";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/toast";
 import {
@@ -29,9 +32,10 @@ import {
 import { AccountFormDialog } from "@/features/actual/AccountFormDialog";
 import { ActualTransactionForm } from "@/features/actual/ActualTransactionForm";
 import { getApiError } from "@/lib/apiError";
-import { currentMonthStr, todayStr } from "@/lib/dates";
-import { formatBalanceOrNull, formatMoney, formatMoneySigned } from "@/lib/money";
 import { cn } from "@/lib/cn";
+import { downloadCsv } from "@/lib/csv";
+import { currentMonthStr, defaultDateForMonth } from "@/lib/dates";
+import { formatBalanceOrNull, formatMoney, formatMoneySigned } from "@/lib/money";
 import type {
   AccountResponse,
   ActualTransactionResponse,
@@ -55,8 +59,11 @@ const typeBadge: Record<ActualTransactionType, string> = {
 
 export default function ActualPage() {
   const [month, setMonth] = useState(currentMonthStr());
+  const [allMonths, setAllMonths] = useState(false);
   const [filter, setFilter] = useState<TypeFilter>("ALL");
   const [accountFilter, setAccountFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [showArchived, setShowArchived] = useState(false);
   const [txnCreateOpen, setTxnCreateOpen] = useState(false);
   const [editingTxn, setEditingTxn] = useState<ActualTransactionResponse | null>(null);
@@ -65,28 +72,105 @@ export default function ActualPage() {
   const [editingAccount, setEditingAccount] = useState<AccountResponse | null>(null);
   const [deletingAccount, setDeletingAccount] = useState<AccountResponse | null>(null);
 
-  const { data: accountsData, isLoading: accountsLoading } =
-    useGetAccountsQuery(showArchived);
+  const {
+    data: accountsData,
+    isLoading: accountsLoading,
+    isError: accountsError,
+    error: accountsErr,
+    refetch: refetchAccounts,
+  } = useGetAccountsQuery(showArchived);
   const accounts = accountsData?.accounts ?? [];
   const visibleAccounts = showArchived
     ? accounts
     : accounts.filter((a) => !a.archived);
 
-  const { data: transactions = [], isLoading: txnsLoading } =
-    useGetActualTransactionsQuery({
-      month,
-      type: filter === "ALL" ? undefined : filter,
-      accountId: accountFilter || undefined,
-    });
+  const {
+    currentData: transactions,
+    isFetching: txnsFetching,
+    isError: txnsError,
+    error: txnsErr,
+    refetch: refetchTxns,
+  } = useGetActualTransactionsQuery({
+    month: allMonths ? undefined : month,
+    type: filter === "ALL" ? undefined : filter,
+    accountId: accountFilter || undefined,
+  });
+
   const [deleteTxn, { isLoading: deletingTxnLoading }] =
     useDeleteActualTransactionMutation();
   const [deleteAcc, { isLoading: deletingAccLoading }] =
     useDeleteAccountMutation();
 
+  const filteredTxns = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = transactions ?? [];
+    const matched = q
+      ? list.filter((t) => {
+          const hay = [
+            t.description ?? "",
+            t.categoryName ?? "",
+            t.subcategoryName ?? "",
+            t.accountName ?? "",
+            t.transferToAccountName ?? "",
+            t.paymentMethod ?? "",
+            t.notes ?? "",
+            t.type,
+            t.date,
+            String(t.amount),
+          ]
+            .join(" ")
+            .toLowerCase();
+          return hay.includes(q);
+        })
+      : list;
+    return [...matched].sort((a, b) => b.date.localeCompare(a.date));
+  }, [transactions, search]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredTxns.length / DEFAULT_PAGE_SIZE),
+  );
+  const safePage = Math.min(page, totalPages);
+  const pagedTxns = filteredTxns.slice(
+    (safePage - 1) * DEFAULT_PAGE_SIZE,
+    safePage * DEFAULT_PAGE_SIZE,
+  );
+
   function shiftMonth(delta: number) {
     const base = parseISO(`${month}-01`);
     const next = delta > 0 ? addMonths(base, 1) : subMonths(base, 1);
     setMonth(format(next, "yyyy-MM"));
+    setPage(1);
+  }
+
+  function exportCsv() {
+    downloadCsv(
+      `actual-transactions-${allMonths ? "all" : month}.csv`,
+      [
+        "Date",
+        "Type",
+        "Amount",
+        "Account",
+        "To Account",
+        "Category",
+        "Subcategory",
+        "Payment Method",
+        "Description",
+        "Notes",
+      ],
+      filteredTxns.map((t) => [
+        t.date,
+        t.type,
+        t.amount,
+        t.accountName ?? "",
+        t.transferToAccountName ?? "",
+        t.categoryName ?? "",
+        t.subcategoryName ?? "",
+        t.paymentMethod ?? "",
+        t.description ?? "",
+        t.notes ?? "",
+      ]),
+    );
   }
 
   async function confirmDeleteTxn() {
@@ -146,6 +230,8 @@ export default function ActualPage() {
             <Skeleton className="h-20 w-52 rounded-xl" />
             <Skeleton className="h-20 w-52 rounded-xl" />
           </div>
+        ) : accountsError ? (
+          <ErrorPanel error={accountsErr} onRetry={refetchAccounts} />
         ) : visibleAccounts.length === 0 ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
             <span>
@@ -192,7 +278,9 @@ export default function ActualPage() {
                       <span
                         className={cn(
                           "font-semibold tabular-nums",
-                          bal.configured ? "text-slate-900 dark:text-slate-100" : "text-xs font-normal text-slate-400 dark:text-slate-500",
+                          bal.configured
+                            ? "text-slate-900 dark:text-slate-100"
+                            : "text-xs font-normal text-slate-400 dark:text-slate-500",
                         )}
                       >
                         {bal.text}
@@ -233,32 +321,56 @@ export default function ActualPage() {
 
       {/* Filters */}
       <section className="mt-6" aria-label="Filters">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-1">
             <button
+              type="button"
               onClick={() => shiftMonth(-1)}
+              disabled={allMonths}
               aria-label="Previous month"
-              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
             >
               ‹
             </button>
             <span className="min-w-36 text-center text-sm font-semibold text-slate-800 dark:text-slate-100">
-              {format(parseISO(`${month}-01`), "MMMM yyyy")}
+              {allMonths ? "All months" : format(parseISO(`${month}-01`), "MMMM yyyy")}
             </span>
             <button
+              type="button"
               onClick={() => shiftMonth(1)}
+              disabled={allMonths}
               aria-label="Next month"
-              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
             >
               ›
             </button>
           </div>
 
+          <button
+            type="button"
+            onClick={() => {
+              setAllMonths((v) => !v);
+              setPage(1);
+            }}
+            aria-pressed={allMonths}
+            className={cn(
+              "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+              allMonths
+                ? "border-actual-500 bg-actual-50 dark:bg-actual-500/10 text-actual-700 dark:text-actual-300"
+                : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50",
+            )}
+          >
+            All months
+          </button>
+
           <div className="flex gap-1.5">
             {typeChips.map((c) => (
               <button
                 key={c.id}
-                onClick={() => setFilter(c.id)}
+                onClick={() => {
+                  setFilter(c.id);
+                  setPage(1);
+                }}
                 className={cn(
                   "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                   filter === c.id
@@ -273,7 +385,10 @@ export default function ActualPage() {
 
           <select
             value={accountFilter}
-            onChange={(e) => setAccountFilter(e.target.value)}
+            onChange={(e) => {
+              setAccountFilter(e.target.value);
+              setPage(1);
+            }}
             className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer"
             aria-label="Filter by account"
           >
@@ -286,26 +401,51 @@ export default function ActualPage() {
                 </option>
               ))}
           </select>
+
+          <SearchInput
+            value={search}
+            onChange={(val) => {
+              setSearch(val);
+              setPage(1);
+            }}
+            placeholder="Search description, account, notes…"
+            ariaLabel="Search Actual transactions"
+            className="w-full sm:w-56"
+          />
+
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={filteredTxns.length === 0}
+            onClick={exportCsv}
+            className="sm:ml-auto"
+          >
+            Export CSV
+          </Button>
         </div>
       </section>
 
       {/* Transactions */}
       <section className="mt-3" aria-label="Transactions">
-        {txnsLoading ? (
+        {txnsFetching ? (
           <div className="space-y-2">
             <Skeleton className="h-12 w-full rounded-xl" />
             <Skeleton className="h-12 w-full rounded-xl" />
             <Skeleton className="h-12 w-full rounded-xl" />
           </div>
-        ) : transactions.length === 0 ? (
+        ) : txnsError ? (
+          <ErrorPanel error={txnsErr} onRetry={refetchTxns} />
+        ) : filteredTxns.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-            No transactions match these filters - record your first one.
+            {search.trim()
+              ? "No transactions match your search."
+              : "No transactions match these filters - record your first one."}
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden card rounded-2xl">
-            {[...transactions]
-              .sort((a, b) => b.date.localeCompare(a.date))
-              .map((t) => (
+          <>
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden card rounded-2xl">
+              {pagedTxns.map((t) => (
                 <li key={t.id} className={cn(rowGrid, "grid-cols-[auto_minmax(0,1fr)_auto]")}>
                   {t.type === "TRANSFER" ? (
                     <SwapIcon className="row-span-2 size-4 shrink-0 text-sky-600 dark:text-sky-400" />
@@ -366,7 +506,13 @@ export default function ActualPage() {
                   />
                 </li>
               ))}
-          </ul>
+            </ul>
+            <PaginationBar
+              page={safePage}
+              totalItems={filteredTxns.length}
+              onPageChange={setPage}
+            />
+          </>
         )}
       </section>
 
@@ -378,7 +524,7 @@ export default function ActualPage() {
         subtitle="Income, expense or transfer - transfers never count as in/out."
       >
         <ActualTransactionForm
-          prefill={{ date: month === currentMonthStr() ? todayStr() : `${month}-15` }}
+          prefill={{ date: defaultDateForMonth(month) }}
           onSuccess={() => setTxnCreateOpen(false)}
         />
       </Modal>

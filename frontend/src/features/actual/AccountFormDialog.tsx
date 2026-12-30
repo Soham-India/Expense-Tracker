@@ -3,7 +3,7 @@
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Modal } from "@/components/ui/Modal";
+import { Modal, useModalDirty } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Field";
 import { toast } from "@/components/ui/toast";
@@ -36,6 +36,26 @@ export interface AccountFormDialogProps {
 }
 
 export function AccountFormDialog({ open, onClose, account }: AccountFormDialogProps) {
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={account ? "Edit account" : "Add account"}
+      subtitle="Accounts are optional - transactions work without them."
+      width="sm:max-w-md"
+    >
+      <AccountFormBody onClose={onClose} account={account} />
+    </Modal>
+  );
+}
+
+function AccountFormBody({
+  onClose,
+  account,
+}: {
+  onClose: () => void;
+  account?: AccountResponse;
+}) {
   const [createAccount, { isLoading: creating }] = useCreateAccountMutation();
   const [updateAccount, { isLoading: updating }] = useUpdateAccountMutation();
   const isLoading = creating || updating;
@@ -44,7 +64,7 @@ export function AccountFormDialog({ open, onClose, account }: AccountFormDialogP
     register,
     handleSubmit,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(createSchema),
     defaultValues: {
@@ -55,6 +75,8 @@ export function AccountFormDialog({ open, onClose, account }: AccountFormDialogP
       archived: account?.archived ?? false,
     },
   });
+
+  useModalDirty(isDirty);
 
   async function onSubmit(values: Values) {
     const startingBalance = values.startingBalance
@@ -96,66 +118,58 @@ export function AccountFormDialog({ open, onClose, account }: AccountFormDialogP
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={account ? "Edit account" : "Add account"}
-      subtitle="Accounts are optional - transactions work without them."
-      width="sm:max-w-md"
-    >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        <Input
-          label="Name"
-          required
-          maxLength={80}
-          placeholder="e.g. HDFC Savings"
-          autoFocus
-          error={errors.name?.message}
-          {...register("name")}
-        />
-        <Select
-          label="Account type"
-          error={errors.accountType?.message}
-          {...register("accountType")}
-        >
-          {accountTypes.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </Select>
-        <Input
-          label="Starting balance (optional)"
-          inputMode="decimal"
-          placeholder="e.g. 10000"
-          hint="Current balance stays hidden until this is set."
-          error={errors.startingBalance?.message}
-          {...register("startingBalance")}
-        />
-        {account ? (
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2.5 text-sm">
-            <input
-              type="checkbox"
-              className="size-4 accent-actual-600"
-              {...register("archived")}
-            />
-            <span className="text-slate-700 dark:text-slate-300">
-              Archived
-              <span className="ml-1.5 text-xs text-slate-400 dark:text-slate-500">
-                (hidden from the bar; history kept)
-              </span>
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <Input
+        label="Name"
+        required
+        maxLength={80}
+        placeholder="e.g. HDFC Savings"
+        autoFocus
+        error={errors.name?.message}
+        {...register("name")}
+      />
+      <Select
+        label="Account type"
+        error={errors.accountType?.message}
+        {...register("accountType")}
+      >
+        {accountTypes.map((t) => (
+          <option key={t} value={t}>
+            {t}
+          </option>
+        ))}
+      </Select>
+      <Input
+        label="Starting balance (optional)"
+        inputMode="decimal"
+        placeholder="e.g. 10000"
+        hint="Current balance stays hidden until this is set."
+        error={errors.startingBalance?.message}
+        {...register("startingBalance")}
+      />
+      {account ? (
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2.5 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-actual-600"
+            {...register("archived")}
+          />
+          <span className="text-slate-700 dark:text-slate-300">
+            Archived
+            <span className="ml-1.5 text-xs text-slate-400 dark:text-slate-500">
+              (hidden from the bar; history kept)
             </span>
-          </label>
-        ) : null}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={isLoading}>
-            {account ? "Save" : "Create account"}
-          </Button>
-        </div>
-      </form>
-    </Modal>
+          </span>
+        </label>
+      ) : null}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" loading={isLoading}>
+          {account ? "Save" : "Create account"}
+        </Button>
+      </div>
+    </form>
   );
 }

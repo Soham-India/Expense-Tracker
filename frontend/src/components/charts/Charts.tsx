@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   Bar,
   BarChart,
@@ -88,6 +89,93 @@ export function ChartFrame({
   );
 }
 
+/**
+ * Text/screen-reader table alternative for MoneyBarChart and MoneyLineChart
+ * (review flaw U14). Always available to assistive tech via sr-only, and can
+ * also be toggled visually for keyboard inspection.
+ */
+function ChartDataTable({
+  data,
+  xKey,
+  series,
+  visible,
+}: {
+  data: Array<Record<string, string | number>>;
+  xKey: string;
+  series: SeriesDef[];
+  visible: boolean;
+}) {
+  if (data.length === 0) {
+    return (
+      <p
+        className={
+          visible
+            ? "rounded-xl bg-slate-50 px-3 py-4 text-center text-xs text-slate-500 dark:bg-slate-800/50 dark:text-slate-400"
+            : "sr-only"
+        }
+      >
+        No data points in this period.
+      </p>
+    );
+  }
+
+  return (
+    <div
+      className={
+        visible
+          ? "max-h-60 overflow-auto rounded-xl border border-slate-100 dark:border-slate-800"
+          : "sr-only"
+      }
+    >
+      <table className="w-full text-left text-xs">
+        <caption className="sr-only">
+          Tabular breakdown for {series.map((s) => s.name).join(", ")}
+        </caption>
+        <thead className="sticky top-0 bg-slate-50 text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+          <tr>
+            <th scope="col" className="px-3 py-2 font-medium capitalize">
+              {xKey}
+            </th>
+            {series.map((s) => (
+              <th
+                key={s.key}
+                scope="col"
+                className="px-3 py-2 text-right font-medium"
+              >
+                {s.name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          {data.map((row, idx) => (
+            <tr key={`${String(row[xKey] ?? idx)}-${idx}`}>
+              <th
+                scope="row"
+                className="px-3 py-1.5 font-medium text-slate-700 dark:text-slate-300"
+              >
+                {String(row[xKey] ?? "")}
+              </th>
+              {series.map((s) => {
+                const raw = row[s.key];
+                const num = typeof raw === "number" ? raw : Number(raw ?? 0);
+                return (
+                  <td
+                    key={s.key}
+                    className="px-3 py-1.5 text-right tabular-nums text-slate-600 dark:text-slate-400"
+                  >
+                    {Number.isFinite(num) ? formatMoney(num) : "—"}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function MoneyBarChart({
   data,
   xKey,
@@ -99,33 +187,55 @@ export function MoneyBarChart({
   series: SeriesDef[];
   height?: number;
 }) {
+  const [showTable, setShowTable] = useState(false);
+
   return (
-    <div style={{ height }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
-          <XAxis dataKey={xKey} tick={axisStyle} tickLine={false} axisLine={false} />
-          <YAxis
-            tick={axisStyle}
-            tickLine={false}
-            axisLine={false}
-            width={52}
-            tickFormatter={yTickFormatter}
-          />
-          <Tooltip formatter={tooltipFormatter} contentStyle={tooltipStyle} />
-          {series.length > 1 ? <Legend wrapperStyle={{ fontSize: 12 }} /> : null}
-          {series.map((s) => (
-            <Bar
-              key={s.key}
-              dataKey={s.key}
-              name={s.name}
-              fill={s.color}
-              radius={[3, 3, 0, 0]}
-              maxBarSize={36}
-            />
-          ))}
-        </BarChart>
-      </ResponsiveContainer>
+    <div>
+      <div className="mb-1.5 flex justify-end">
+        <button
+          type="button"
+          onClick={() => setShowTable((v) => !v)}
+          aria-pressed={showTable}
+          className="rounded-md px-2 py-0.5 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+        >
+          {showTable ? "View chart" : "View table"}
+        </button>
+      </div>
+      {!showTable ? (
+        <div style={{ height }} aria-hidden="true">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+              <XAxis dataKey={xKey} tick={axisStyle} tickLine={false} axisLine={false} />
+              <YAxis
+                tick={axisStyle}
+                tickLine={false}
+                axisLine={false}
+                width={52}
+                tickFormatter={yTickFormatter}
+              />
+              <Tooltip formatter={tooltipFormatter} contentStyle={tooltipStyle} />
+              {series.length > 1 ? <Legend wrapperStyle={{ fontSize: 12 }} /> : null}
+              {series.map((s) => (
+                <Bar
+                  key={s.key}
+                  dataKey={s.key}
+                  name={s.name}
+                  fill={s.color}
+                  radius={[3, 3, 0, 0]}
+                  maxBarSize={36}
+                />
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      ) : null}
+      <ChartDataTable
+        data={data}
+        xKey={xKey}
+        series={series}
+        visible={showTable}
+      />
     </div>
   );
 }
@@ -141,34 +251,56 @@ export function MoneyLineChart({
   series: SeriesDef[];
   height?: number;
 }) {
+  const [showTable, setShowTable] = useState(false);
+
   return (
-    <div style={{ height }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
-          <XAxis dataKey={xKey} tick={axisStyle} tickLine={false} axisLine={false} />
-          <YAxis
-            tick={axisStyle}
-            tickLine={false}
-            axisLine={false}
-            width={52}
-            tickFormatter={yTickFormatter}
-          />
-          <Tooltip formatter={tooltipFormatter} contentStyle={tooltipStyle} />
-          <Legend wrapperStyle={{ fontSize: 12 }} />
-          {series.map((s) => (
-            <Line
-              key={s.key}
-              type="monotone"
-              dataKey={s.key}
-              name={s.name}
-              stroke={s.color}
-              strokeWidth={2}
-              dot={false}
-            />
-          ))}
-        </LineChart>
-      </ResponsiveContainer>
+    <div>
+      <div className="mb-1.5 flex justify-end">
+        <button
+          type="button"
+          onClick={() => setShowTable((v) => !v)}
+          aria-pressed={showTable}
+          className="rounded-md px-2 py-0.5 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+        >
+          {showTable ? "View chart" : "View table"}
+        </button>
+      </div>
+      {!showTable ? (
+        <div style={{ height }} aria-hidden="true">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+              <XAxis dataKey={xKey} tick={axisStyle} tickLine={false} axisLine={false} />
+              <YAxis
+                tick={axisStyle}
+                tickLine={false}
+                axisLine={false}
+                width={52}
+                tickFormatter={yTickFormatter}
+              />
+              <Tooltip formatter={tooltipFormatter} contentStyle={tooltipStyle} />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
+              {series.map((s) => (
+                <Line
+                  key={s.key}
+                  type="monotone"
+                  dataKey={s.key}
+                  name={s.name}
+                  stroke={s.color}
+                  strokeWidth={2}
+                  dot={false}
+                />
+              ))}
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      ) : null}
+      <ChartDataTable
+        data={data}
+        xKey={xKey}
+        series={series}
+        visible={showTable}
+      />
     </div>
   );
 }
@@ -206,7 +338,7 @@ export function PercentBars({
             <div
               className="h-full rounded-full"
               style={{
-                width: `${Math.min(100, it.percent ?? 0)}%`,
+                width: `${Math.min(100, Math.max(0, it.percent ?? 0))}%`,
                 backgroundColor: color,
               }}
             />

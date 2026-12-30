@@ -23,6 +23,8 @@
   --primary: #0088ff;         /* neon-blue */
   --primary-hover: #33a3ff;
   --primary-subtle: #0b2038;
+  --primary-ink: #050b14;
+  --link: #66b8ff;
 
   --secondary: #a8c8ff;       /* surface-tint icy blue */
   --secondary-hover: #bdd4ff;

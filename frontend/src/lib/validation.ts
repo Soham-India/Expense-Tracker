@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { isValidDateString } from "@/lib/dates";
-import { money } from "@/lib/money";
+import { moneyOrZero } from "@/lib/money";
+
+const AMOUNT_PATTERN = /^\d{1,13}(\.\d{1,2})?$/;
 
 /**
  * Money arrives at the API as a JSON number with up to 2 decimals.
@@ -10,8 +12,12 @@ import { money } from "@/lib/money";
 export const amountSchema = z
   .string()
   .min(1, "Amount is required")
-  .regex(/^\d{1,13}(\.\d{1,2})?$/, "Use digits with up to 2 decimals")
-  .refine((v) => money(v).greaterThan(0), "Must be greater than 0");
+  .regex(AMOUNT_PATTERN, "Use digits with up to 2 decimals")
+  // Zod still runs this when the checks above fail, so skip malformed text.
+  .refine(
+    (v) => !AMOUNT_PATTERN.test(v) || moneyOrZero(v).greaterThan(0),
+    "Must be greater than 0",
+  );
 
 export const dateSchema = z
   .string()

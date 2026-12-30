@@ -4,17 +4,17 @@ import {
   DEFAULT_COLOR_THEME,
   useTheme,
 } from "@/components/theme/ThemeProvider";
-import { COLOR_THEMES } from "@/lib/colorThemes";
+import { COLOR_THEMES, isDarkOnlyTheme } from "@/lib/colorThemes";
 import { useMounted } from "@/lib/useMounted";
 import { Select } from "@/components/ui/Field";
 
 /**
  * Color-theme picker for the Settings page.
- * Uses a dropdown select for compactness, plus a small preview swatch of the active theme.
+ * Dark-only themes automatically engage dark mode when selected (flaw U9).
  */
 export function ThemePicker() {
   const mounted = useMounted();
-  const { colorTheme, setColorTheme, resolvedTheme } = useTheme();
+  const { colorTheme, setColorTheme, isDarkForced } = useTheme();
 
   const activeId = colorTheme ?? DEFAULT_COLOR_THEME;
   const selectedTheme = COLOR_THEMES.find((t) => t.id === activeId) ?? null;
@@ -44,19 +44,24 @@ export function ThemePicker() {
           aria-label="Select Color Theme"
         >
           {COLOR_THEMES.map((t) => {
-            const isDarkOnly = t.modes.length === 1 && t.modes[0] === "dark";
-            const isIncompatible = isDarkOnly && resolvedTheme === "light";
+            const darkOnly = isDarkOnlyTheme(t.id);
             return (
-              <option key={t.id} value={t.id} disabled={isIncompatible}>
-                {t.displayName} {isDarkOnly ? "(Dark only)" : ""}
+              <option key={t.id} value={t.id}>
+                {t.displayName} {darkOnly ? "(Dark only)" : ""}
               </option>
             );
           })}
         </Select>
 
+        {mounted && isDarkForced ? (
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Dark mode is automatically forced for {selectedTheme?.displayName ?? "this theme"}.
+          </p>
+        ) : null}
+
         {/* Swatch strip preview for currently selected theme */}
-        <div 
-          className={`flex h-6 w-full overflow-hidden rounded-md border border-slate-200 opacity-0 transition-opacity dark:border-slate-700 ${mounted ? 'opacity-100' : ''}`}
+        <div
+          className={`flex h-6 w-full overflow-hidden rounded-md border border-slate-200 opacity-0 transition-opacity dark:border-slate-700 ${mounted ? "opacity-100" : ""}`}
           aria-hidden="true"
         >
           {activeSwatch.map((color, i) => (
@@ -71,4 +76,3 @@ export function ThemePicker() {
     </section>
   );
 }
-

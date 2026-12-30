@@ -36,6 +36,7 @@
   --color-brand-hover: var(--primary-hover);
   --color-brand-subtle: var(--primary-subtle);
   --color-brand-ink: var(--primary-ink, var(--brand-ink-fallback));
+  --color-link: var(--link, var(--primary));
   --color-highlight: var(--accent);
   --color-gold: var(--gold, var(--warning));
   --color-gold-ink: var(--gold-ink, #1c1400);

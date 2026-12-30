@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useId, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/Button";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { Input, Select } from "@/components/ui/Field";
+import { useModalDirty } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/toast";
 import {
@@ -47,7 +49,13 @@ type Values = z.infer<typeof schema>;
 export function SplitExpenseForm() {
   const dispatch = useAppDispatch();
   const prefill = useAppSelector((s) => s.ui.quickAdd.prefill?.splits);
-  const { data: people = [], isLoading: peopleLoading } = useGetPeopleQuery();
+  const {
+    data: people = [],
+    isLoading: peopleLoading,
+    isError: peopleError,
+    error: peopleErr,
+    refetch: refetchPeople,
+  } = useGetPeopleQuery();
   const { data: groups = [] } = useGetGroupsQuery();
   const [addExpense, { isLoading }] = useAddSplitExpenseMutation();
 
@@ -67,7 +75,9 @@ export function SplitExpenseForm() {
     setError,
     watch,
     setValue,
-    formState: { errors },
+    getValues,
+    reset,
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -83,23 +93,24 @@ export function SplitExpenseForm() {
   // Default participants/payer resolve after people load (self first).
   useEffect(() => {
     if (peopleLoading || !self) return;
-    const current = new Set(watch("participants"));
-    if (current.size === 0) {
-      const defaults = prefill?.participants?.map((p) => p.personId) ?? [self.id];
-      setValue("participants", defaults);
-      const fronted = prefill?.participants?.find(
-        (p) => (p.paidAmount ?? 0) > 0,
-      );
-      setValue("payerId", fronted?.personId ?? self.id);
-    } else if (!watch("payerId")) {
-      const fronted = prefill?.participants?.find(
-        (p) => (p.paidAmount ?? 0) > 0,
-      );
-      setValue("payerId", fronted?.personId ?? self.id);
-    }
+    const current = getValues();
+    if (current.participants.length > 0 && current.payerId) return;
+    const fronted = prefill?.participants?.find((p) => (p.paidAmount ?? 0) > 0);
+    // reset, not setValue: these are starting values, not unsaved changes.
+    reset({
+      ...current,
+      participants:
+        current.participants.length > 0
+          ? current.participants
+          : (prefill?.participants?.map((p) => p.personId) ?? [self.id]),
+      payerId: fronted?.personId ?? self.id,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [peopleLoading, self]);
 
+  useModalDirty(isDirty);
+
+  const participantsErrorId = useId();
   const participants = watch("participants");
   const payerId = watch("payerId");
 
@@ -109,9 +120,11 @@ export function SplitExpenseForm() {
     const next = participants.includes(id)
       ? participants.filter((p) => p !== id)
       : [...participants, id];
-    setValue("participants", next);
+    setValue("participants", next, { shouldDirty: true });
     if (!next.includes(payerId)) {
-      setValue("payerId", self && next.includes(self.id) ? self.id : (next[0] ?? ""));
+      setValue("payerId", self && next.includes(self.id) ? self.id : (next[0] ?? ""), {
+        shouldDirty: true,
+      });
     }
   }
 
@@ -153,6 +166,10 @@ export function SplitExpenseForm() {
         <Skeleton className="h-10 w-full" />
       </div>
     );
+  }
+
+  if (peopleError) {
+    return <ErrorPanel error={peopleErr} onRetry={refetchPeople} />;
   }
 
   if (!self) {
@@ -201,12 +218,18 @@ export function SplitExpenseForm() {
         ))}
       </Select>
 
-      <fieldset>
+      <fieldset
+        aria-describedby={errors.participants ? participantsErrorId : undefined}
+      >
         <legend className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
           Participants <span className="text-red-500">*</span>
         </legend>
         {errors.participants ? (
-          <p className="mb-1 text-xs text-red-600 dark:text-red-400">
+          <p
+            id={participantsErrorId}
+            role="alert"
+            className="mb-1 text-xs text-red-600 dark:text-red-400"
+          >
             {errors.participants.message}
           </p>
         ) : null}

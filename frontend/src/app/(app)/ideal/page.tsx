@@ -8,9 +8,12 @@ import { TargetIcon } from "@/components/icons";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { Input } from "@/components/ui/Field";
-import { Modal } from "@/components/ui/Modal";
+import { Modal, useModalDirty } from "@/components/ui/Modal";
+import { DEFAULT_PAGE_SIZE, PaginationBar } from "@/components/ui/PaginationBar";
 import { RowActions, rowActionsCell, rowGrid } from "@/components/ui/RowActions";
+import { SearchInput } from "@/components/ui/SearchInput";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/toast";
 import {
@@ -22,13 +25,15 @@ import {
 } from "@/features/ideal/idealApi";
 import { IdealEntryForm } from "@/features/ideal/IdealEntryForm";
 import { getApiError } from "@/lib/apiError";
+import { cn } from "@/lib/cn";
+import { downloadCsv } from "@/lib/csv";
 import {
   currentMonthStr,
+  defaultDateForMonth,
   formatDateLabel,
   type MonthString,
 } from "@/lib/dates";
 import { formatMoney, formatMoneySigned, money } from "@/lib/money";
-import { cn } from "@/lib/cn";
 import { useAppDispatch } from "@/store/hooks";
 import { openStartMonth } from "@/store/slices/uiSlice";
 import type {
@@ -49,36 +54,102 @@ export default function IdealPage() {
   const dispatch = useAppDispatch();
   const [selected, setSelected] = useState<MonthString | null>(null);
   const [filter, setFilter] = useState<TypeFilter>("ALL");
+  const [allMonths, setAllMonths] = useState(false);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<IdealTransactionResponse | null>(null);
   const [deleting, setDeleting] = useState<IdealTransactionResponse | null>(null);
   const [editingStarting, setEditingStarting] = useState(false);
 
-  const { data: months = [], isLoading: monthsLoading } =
-    useGetIdealMonthsQuery();
+  const {
+    data: months = [],
+    isLoading: monthsLoading,
+    isError: monthsError,
+    error: monthsErr,
+    refetch: refetchMonths,
+  } = useGetIdealMonthsQuery();
   const currentMonth = currentMonthStr();
 
   // Auto-select: current month when started, else the newest month.
   const selectedMonth =
-    selected ?? months.find((m) => m.month === currentMonth)?.month ?? months[0]?.month ?? null;
+    selected ??
+    months.find((m) => m.month === currentMonth)?.month ??
+    months[0]?.month ??
+    null;
 
-  const { data: summary, isLoading: summaryLoading } = useGetIdealSummaryQuery(
-    selectedMonth!,
-    { skip: !selectedMonth },
+  const {
+    currentData: summary,
+    isFetching: summaryFetching,
+    isError: summaryError,
+    error: summaryErr,
+    refetch: refetchSummary,
+  } = useGetIdealSummaryQuery(selectedMonth!, { skip: !selectedMonth });
+
+  const {
+    currentData: transactions,
+    isFetching: txnsFetching,
+    isError: txnsError,
+    error: txnsErr,
+    refetch: refetchTxns,
+  } = useGetIdealTransactionsQuery(
+    {
+      month: allMonths ? undefined : selectedMonth!,
+      type: filter === "ALL" ? undefined : filter,
+    },
+    { skip: !selectedMonth && !allMonths },
   );
-  const { data: transactions = [], isLoading: txnsLoading } =
-    useGetIdealTransactionsQuery(
-      { month: selectedMonth!, type: filter === "ALL" ? undefined : filter },
-      { skip: !selectedMonth },
-    );
+
   const [deleteTxn, { isLoading: deletingTxn }] =
     useDeleteIdealTransactionMutation();
 
-  const sortedTransactions = useMemo(
-    () =>
-      [...transactions].sort((a, b) => b.date.localeCompare(a.date)),
-    [transactions],
+  const sortedTransactions = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = transactions ?? [];
+    const matched = q
+      ? list.filter((t) => {
+          const hay = [
+            t.description ?? "",
+            t.categoryName ?? "",
+            t.subcategoryName ?? "",
+            t.notes ?? "",
+            t.type,
+            t.date,
+            String(t.amount),
+          ]
+            .join(" ")
+            .toLowerCase();
+          return hay.includes(q);
+        })
+      : list;
+    return [...matched].sort((a, b) => b.date.localeCompare(a.date));
+  }, [transactions, search]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(sortedTransactions.length / DEFAULT_PAGE_SIZE),
   );
+  const safePage = Math.min(page, totalPages);
+  const pagedTransactions = sortedTransactions.slice(
+    (safePage - 1) * DEFAULT_PAGE_SIZE,
+    safePage * DEFAULT_PAGE_SIZE,
+  );
+
+  function exportCsv() {
+    downloadCsv(
+      `ideal-entries-${allMonths ? "all" : (selectedMonth ?? "entries")}.csv`,
+      ["Date", "Type", "Amount", "Category", "Subcategory", "Description", "Notes"],
+      sortedTransactions.map((t) => [
+        t.date,
+        t.type,
+        t.amount,
+        t.categoryName ?? "",
+        t.subcategoryName ?? "",
+        t.description ?? "",
+        t.notes ?? "",
+      ]),
+    );
+  }
 
   async function confirmDelete() {
     if (!deleting) return;
@@ -112,15 +183,21 @@ export default function IdealPage() {
 
       {monthsLoading ? (
         <Skeleton className="h-10 w-full rounded-lg" />
+      ) : monthsError ? (
+        <ErrorPanel error={monthsErr} onRetry={refetchMonths} />
       ) : (
         <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
           {months.map((m) => (
             <button
               key={m.id}
-              onClick={() => setSelected(m.month)}
+              onClick={() => {
+                setSelected(m.month);
+                setAllMonths(false);
+                setPage(1);
+              }}
               className={cn(
                 "shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors cursor-pointer",
-                m.month === selectedMonth
+                m.month === selectedMonth && !allMonths
                   ? "border-ideal-500 bg-ideal-50 dark:bg-ideal-500/10 text-ideal-700 dark:text-ideal-300"
                   : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50",
               )}
@@ -140,7 +217,7 @@ export default function IdealPage() {
         </div>
       )}
 
-      {!monthsLoading && months.length === 0 ? (
+      {!monthsLoading && !monthsError && months.length === 0 ? (
         <div className="mt-6 rounded-2xl border border-dashed border-ideal-300 dark:border-ideal-500/40 bg-ideal-50/50 dark:bg-ideal-500/10 p-8 text-center">
           <TargetIcon className="mx-auto size-8 text-ideal-400" />
           <h2 className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -159,13 +236,7 @@ export default function IdealPage() {
         </div>
       ) : null}
 
-      {selectedMonth && summary ? (
-        <SummaryCard
-          summary={summary}
-          onEditStarting={() => setEditingStarting(true)}
-        />
-      ) : null}
-      {selectedMonth && summaryLoading ? (
+      {selectedMonth && summaryFetching ? (
         <div className="mt-6 card rounded-2xl p-4 sm:p-5">
           <div className="space-y-3">
             <Skeleton className="h-5 w-40" />
@@ -174,17 +245,34 @@ export default function IdealPage() {
             <Skeleton className="h-4 w-2/3" />
           </div>
         </div>
+      ) : selectedMonth && summaryError ? (
+        <ErrorPanel
+          className="mt-6"
+          error={summaryErr}
+          onRetry={refetchSummary}
+        />
+      ) : selectedMonth && summary ? (
+        <SummaryCard
+          summary={summary}
+          onEditStarting={() => setEditingStarting(true)}
+        />
       ) : null}
 
       {selectedMonth ? (
         <section className="mt-6">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Entries</h2>
+          <div className="mb-3 flex flex-wrap items-center gap-2.5">
+            <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              Entries
+            </h2>
+
             <div className="flex gap-1.5">
               {filterChips.map((c) => (
                 <button
                   key={c.id}
-                  onClick={() => setFilter(c.id)}
+                  onClick={() => {
+                    setFilter(c.id);
+                    setPage(1);
+                  }}
                   className={cn(
                     "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                     filter === c.id
@@ -196,58 +284,108 @@ export default function IdealPage() {
                 </button>
               ))}
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAllMonths((v) => !v);
+                setPage(1);
+              }}
+              aria-pressed={allMonths}
+              className={cn(
+                "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                allMonths
+                  ? "border-ideal-500 bg-ideal-50 dark:bg-ideal-500/10 text-ideal-700 dark:text-ideal-300"
+                  : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50",
+              )}
+            >
+              All months
+            </button>
+
+            <SearchInput
+              value={search}
+              onChange={(val) => {
+                setSearch(val);
+                setPage(1);
+              }}
+              placeholder="Search description, category, notes…"
+              ariaLabel="Search Ideal entries"
+              className="w-full sm:w-56"
+            />
+
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={sortedTransactions.length === 0}
+              onClick={exportCsv}
+              className="sm:ml-auto"
+            >
+              Export CSV
+            </Button>
           </div>
 
-          {txnsLoading ? (
+          {txnsFetching ? (
             <div className="space-y-2">
               <Skeleton className="h-12 w-full rounded-xl" />
               <Skeleton className="h-12 w-full rounded-xl" />
               <Skeleton className="h-12 w-full rounded-xl" />
             </div>
+          ) : txnsError ? (
+            <ErrorPanel error={txnsErr} onRetry={refetchTxns} />
           ) : sortedTransactions.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-              {filter === "ALL"
-                ? "No entries for this month yet - add your first one."
-                : `No ${filter.toLowerCase()} entries this month.`}
+              {search.trim()
+                ? "No Ideal entries match your search."
+                : filter === "ALL"
+                  ? "No entries for this period yet - add your first one."
+                  : `No ${filter.toLowerCase()} entries in this period.`}
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden card rounded-2xl">
-              {sortedTransactions.map((t) => (
-                <li
-                  key={t.id}
-                  className={cn(rowGrid, "grid-cols-[minmax(0,1fr)_auto]")}
-                >
-                  <div className="contents sm:block sm:min-w-0 sm:flex-1">
-                    <p className="col-start-1 row-start-1 truncate font-medium text-slate-800 dark:text-slate-100">
-                      {t.description ?? t.categoryName ?? "Ideal entry"}
-                    </p>
-                    <p className="col-start-1 row-start-2 truncate text-xs text-slate-400 sm:mt-0.5 dark:text-slate-500">
-                      {formatDateLabel(t.date)}
-                      {t.categoryName ? ` · ${t.categoryName}` : ""}
-                      {t.subcategoryName ? ` / ${t.subcategoryName}` : ""}
-                    </p>
-                  </div>
-                  <span
-                    className={cn(
-                      "col-start-2 row-start-1 shrink-0 text-right font-semibold tabular-nums",
-                      t.type === "INCOMING"
-                        ? "text-ideal-700 dark:text-ideal-300"
-                        : "text-slate-700 dark:text-slate-300",
-                    )}
+            <>
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden card rounded-2xl">
+                {pagedTransactions.map((t) => (
+                  <li
+                    key={t.id}
+                    className={cn(rowGrid, "grid-cols-[minmax(0,1fr)_auto]")}
                   >
-                    {t.type === "INCOMING"
-                      ? formatMoneySigned(t.amount)
-                      : `-${formatMoney(t.amount)}`}
-                  </span>
-                  <RowActions
-                    className={rowActionsCell}
-                    label={t.description ?? t.categoryName ?? "entry"}
-                    onEdit={() => setEditing(t)}
-                    onDelete={() => setDeleting(t)}
-                  />
-                </li>
-              ))}
-            </ul>
+                    <div className="contents sm:block sm:min-w-0 sm:flex-1">
+                      <p className="col-start-1 row-start-1 truncate font-medium text-slate-800 dark:text-slate-100">
+                        {t.description ?? t.categoryName ?? "Ideal entry"}
+                      </p>
+                      <p className="col-start-1 row-start-2 truncate text-xs text-slate-400 sm:mt-0.5 dark:text-slate-500">
+                        {formatDateLabel(t.date)}
+                        {t.categoryName ? ` · ${t.categoryName}` : ""}
+                        {t.subcategoryName ? ` / ${t.subcategoryName}` : ""}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        "col-start-2 row-start-1 shrink-0 text-right font-semibold tabular-nums",
+                        t.type === "INCOMING"
+                          ? "text-ideal-700 dark:text-ideal-300"
+                          : "text-slate-700 dark:text-slate-300",
+                      )}
+                    >
+                      {t.type === "INCOMING"
+                        ? formatMoneySigned(t.amount)
+                        : `-${formatMoney(t.amount)}`}
+                    </span>
+                    <RowActions
+                      className={rowActionsCell}
+                      label={t.description ?? t.categoryName ?? "entry"}
+                      onEdit={() => setEditing(t)}
+                      onDelete={() => setDeleting(t)}
+                    />
+                  </li>
+                ))}
+              </ul>
+              <PaginationBar
+                page={safePage}
+                totalItems={sortedTransactions.length}
+                onPageChange={setPage}
+              />
+            </>
           )}
         </section>
       ) : null}
@@ -260,7 +398,7 @@ export default function IdealPage() {
         subtitle={selectedMonth ? `Lands in ${selectedMonth} (by date)` : undefined}
       >
         <IdealEntryForm
-          prefill={{ date: dateInMonth(selectedMonth) }}
+          prefill={{ date: defaultDateForMonth(selectedMonth) }}
           onSuccess={() => setCreateOpen(false)}
           onMonthMissing={() => {
             setCreateOpen(false);
@@ -313,17 +451,6 @@ function formatMonthChip(month: MonthString): string {
     month: "short",
     year: "numeric",
   });
-}
-
-function dateInMonth(month: MonthString | null): string | undefined {
-  if (!month) return undefined;
-  const [y, m] = month.split("-").map(Number);
-  const now = new Date();
-  if (y === now.getFullYear() && m === now.getMonth() + 1) {
-    return `${month}-${String(now.getDate()).padStart(2, "0")}`;
-  }
-  const days = new Date(y, m, 0).getDate();
-  return `${month}-${String(Math.min(15, days)).padStart(2, "0")}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -439,16 +566,38 @@ function EditStartingIncomingDialog({
   open: boolean;
   onClose: () => void;
 }) {
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Edit starting incoming"
+      subtitle="Additional incoming entries never change this value."
+      width="sm:max-w-sm"
+    >
+      <EditStartingIncomingBody month={month} onClose={onClose} />
+    </Modal>
+  );
+}
+
+function EditStartingIncomingBody({
+  month,
+  onClose,
+}: {
+  month: IdealMonthResponse;
+  onClose: () => void;
+}) {
   const [updateMonth, { isLoading }] = useUpdateIdealMonthMutation();
   const {
     register,
     handleSubmit,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<StartingValues>({
     resolver: zodResolver(startingSchema),
     defaultValues: { startingIncoming: String(month.startingIncoming) },
   });
+
+  useModalDirty(isDirty);
 
   async function onSubmit(values: StartingValues) {
     try {
@@ -470,30 +619,22 @@ function EditStartingIncomingDialog({
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Edit starting incoming"
-      subtitle="Additional incoming entries never change this value."
-      width="sm:max-w-sm"
-    >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        <Input
-          label="Starting incoming"
-          inputMode="decimal"
-          required
-          error={errors.startingIncoming?.message}
-          {...register("startingIncoming")}
-        />
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={isLoading}>
-            Save
-          </Button>
-        </div>
-      </form>
-    </Modal>
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <Input
+        label="Starting incoming"
+        inputMode="decimal"
+        required
+        error={errors.startingIncoming?.message}
+        {...register("startingIncoming")}
+      />
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" loading={isLoading}>
+          Save
+        </Button>
+      </div>
+    </form>
   );
 }

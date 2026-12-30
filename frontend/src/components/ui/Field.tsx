@@ -1,6 +1,6 @@
 "use client";
 
-import type { Ref } from "react";
+import { useId, type Ref } from "react";
 import { cn } from "@/lib/cn";
 
 export interface FieldProps {
@@ -27,8 +27,15 @@ export function FieldShell({
   hint,
   required,
   htmlFor,
+  errorId,
+  hintId,
   children,
-}: FieldProps & { htmlFor?: string; children: React.ReactNode }) {
+}: FieldProps & {
+  htmlFor?: string;
+  errorId?: string;
+  hintId?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="space-y-1">
       {label && (
@@ -42,12 +49,24 @@ export function FieldShell({
       )}
       {children}
       {error ? (
-        <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
+        <p id={errorId} className="text-xs text-red-600 dark:text-red-400">
+          {error}
+        </p>
       ) : hint ? (
-        <p className="text-xs text-slate-500 dark:text-slate-400">{hint}</p>
+        <p id={hintId} className="text-xs text-slate-500 dark:text-slate-400">
+          {hint}
+        </p>
       ) : null}
     </div>
   );
+}
+
+function mergeDescribedBy(
+  existing: string | undefined,
+  extra: string | undefined,
+): string | undefined {
+  const parts = [existing, extra].filter(Boolean);
+  return parts.length > 0 ? parts.join(" ") : undefined;
 }
 
 export interface InputProps
@@ -65,9 +84,18 @@ export function Input({
   className,
   id,
   required,
+  "aria-describedby": ariaDescribedBy,
   ...props
 }: InputProps) {
-  const inputId = id ?? props.name;
+  const fallbackId = useId();
+  const inputId = id ?? props.name ?? fallbackId;
+  const errorId = `${inputId}-error`;
+  const hintId = `${inputId}-hint`;
+  const describedBy = mergeDescribedBy(
+    ariaDescribedBy,
+    error ? errorId : hint ? hintId : undefined,
+  );
+
   return (
     <FieldShell
       label={label}
@@ -75,11 +103,14 @@ export function Input({
       hint={hint}
       required={required}
       htmlFor={inputId}
+      errorId={errorId}
+      hintId={hintId}
     >
       <input
         id={inputId}
         required={required}
         aria-invalid={!!error || undefined}
+        aria-describedby={describedBy}
         className={cn(fieldClasses(!!error), className)}
         {...props}
       />
@@ -102,9 +133,18 @@ export function Textarea({
   className,
   id,
   required,
+  "aria-describedby": ariaDescribedBy,
   ...props
 }: TextareaProps) {
-  const areaId = id ?? props.name;
+  const fallbackId = useId();
+  const areaId = id ?? props.name ?? fallbackId;
+  const errorId = `${areaId}-error`;
+  const hintId = `${areaId}-hint`;
+  const describedBy = mergeDescribedBy(
+    ariaDescribedBy,
+    error ? errorId : hint ? hintId : undefined,
+  );
+
   return (
     <FieldShell
       label={label}
@@ -112,11 +152,14 @@ export function Textarea({
       hint={hint}
       required={required}
       htmlFor={areaId}
+      errorId={errorId}
+      hintId={hintId}
     >
       <textarea
         id={areaId}
         required={required}
         aria-invalid={!!error || undefined}
+        aria-describedby={describedBy}
         className={cn(fieldClasses(!!error), "min-h-20 resize-y", className)}
         {...props}
       />
@@ -139,10 +182,19 @@ export function Select({
   className,
   id,
   required,
+  "aria-describedby": ariaDescribedBy,
   children,
   ...props
 }: SelectProps) {
-  const selectId = id ?? props.name;
+  const fallbackId = useId();
+  const selectId = id ?? props.name ?? fallbackId;
+  const errorId = `${selectId}-error`;
+  const hintId = `${selectId}-hint`;
+  const describedBy = mergeDescribedBy(
+    ariaDescribedBy,
+    error ? errorId : hint ? hintId : undefined,
+  );
+
   return (
     <FieldShell
       label={label}
@@ -150,11 +202,14 @@ export function Select({
       hint={hint}
       required={required}
       htmlFor={selectId}
+      errorId={errorId}
+      hintId={hintId}
     >
       <select
         id={selectId}
         required={required}
         aria-invalid={!!error || undefined}
+        aria-describedby={describedBy}
         className={cn(fieldClasses(!!error), "appearance-none pr-8", className)}
         {...props}
       >

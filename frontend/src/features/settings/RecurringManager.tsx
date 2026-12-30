@@ -7,8 +7,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { format, parseISO } from "date-fns";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ErrorPanel } from "@/components/ui/ErrorPanel";
 import { Input, Select } from "@/components/ui/Field";
-import { Modal } from "@/components/ui/Modal";
+import { Modal, useModalDirty } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { toast } from "@/components/ui/toast";
 import { useGetAccountsQuery } from "@/features/actual/actualApi";
@@ -50,7 +51,13 @@ export function RecurringManager() {
   const [deleting, setDeleting] = useState<RecurringEntryResponse | null>(null);
   const [prepareMonth, setPrepareMonth] = useState(currentMonthStr());
 
-  const { data: templates = [], isLoading } = useGetRecurringQuery();
+  const {
+    data: templates = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useGetRecurringQuery();
   const [updateRecurring] = useUpdateRecurringMutation();
   const [deleteRecurring, { isLoading: deletingLoading }] =
     useDeleteRecurringMutation();
@@ -61,6 +68,7 @@ export function RecurringManager() {
     isFetching: preparing,
     isError: prepareError,
     error: prepareErr,
+    refetch: refetchPrepare,
   } = usePrepareRecurringQuery(prepareMonth);
 
   async function toggleActive(t: RecurringEntryResponse) {
@@ -143,6 +151,8 @@ export function RecurringManager() {
           <Skeleton className="h-14 w-full rounded-xl" />
           <Skeleton className="h-14 w-full rounded-xl" />
         </div>
+      ) : isError ? (
+        <ErrorPanel error={error} onRetry={refetch} />
       ) : templates.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
           No templates yet - e.g. &quot;Rent, outgoing, 1st of every month&quot;.
@@ -234,11 +244,24 @@ export function RecurringManager() {
                       </Button>
                     </>
                   ) : (
-                    <span className="text-slate-400 dark:text-slate-500">
+                    <span className="inline-flex flex-wrap items-center gap-2 text-slate-400 dark:text-slate-500">
                       {preparing
                         ? "Checking month…"
                         : prepareError
-                          ? getApiError(prepareErr).message
+                          ? (
+                            <>
+                              <span className="text-red-600 dark:text-red-400">
+                                {getApiError(prepareErr).message}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={refetchPrepare}
+                                className="font-medium text-link hover:underline cursor-pointer"
+                              >
+                                Retry
+                              </button>
+                            </>
+                          )
                           : "Pick a month above to prepare"}
                     </span>
                   )}
@@ -284,6 +307,27 @@ function TemplateDialog({
   onClose: () => void;
   template?: RecurringEntryResponse;
 }) {
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={template ? "Edit template" : "Add recurring template"}
+      subtitle="Templates never post by themselves - confirm from the list each month."
+      width="sm:max-w-lg"
+    >
+      <TemplateFormBody onClose={onClose} template={template} />
+    </Modal>
+  );
+}
+
+function TemplateFormBody({
+  onClose,
+  template,
+}: {
+  onClose: () => void;
+  template?: RecurringEntryResponse;
+}) {
+  const isEditing = !!template;
   const [createRecurring, { isLoading: creating }] = useCreateRecurringMutation();
   const [updateRecurring, { isLoading: updating }] = useUpdateRecurringMutation();
   const isLoading = creating || updating;
@@ -297,7 +341,7 @@ function TemplateDialog({
     handleSubmit,
     setError,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(templateSchema),
     defaultValues: {
@@ -313,7 +357,9 @@ function TemplateDialog({
     },
   });
 
-  const domain = watch("domain");
+  useModalDirty(isDirty);
+
+  const domain = template ? template.domain : watch("domain");
   const categoryId = watch("categoryId");
 
   const usableCategories = categories.filter((c) => {
@@ -326,16 +372,18 @@ function TemplateDialog({
   ).filter((s) => !s.hidden);
 
   async function onSubmit(values: Values) {
+    const effectiveDomain = template ? template.domain : values.domain;
     const subcategoryId = usableSubcategories.some((s) => s.id === values.subcategoryId)
       ? values.subcategoryId
       : undefined;
     const body = {
-      domain: values.domain,
+      domain: effectiveDomain,
       type: values.type,
       amount: money(values.amount).toNumber(),
       categoryId: blankToUndefined(values.categoryId),
       subcategoryId,
-      accountId: values.domain === "ACTUAL" ? blankToUndefined(values.accountId) : undefined,
+      accountId:
+        effectiveDomain === "ACTUAL" ? blankToUndefined(values.accountId) : undefined,
       description: values.description.trim(),
       dayOfMonth: Number(values.dayOfMonth),
       isActive: values.isActive,
@@ -361,122 +409,128 @@ function TemplateDialog({
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={template ? "Edit template" : "Add recurring template"}
-      subtitle="Templates never post by themselves - confirm from the list each month."
-      width="sm:max-w-lg"
-    >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        <div className="grid grid-cols-2 gap-2">
-          {(["IDEAL", "ACTUAL"] as RecurringDomain[]).map((d) => (
-            <label
-              key={d}
-              className={cn(
-                "flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium",
-                domain === d
-                  ? d === "IDEAL"
-                    ? "border-ideal-500 bg-ideal-50 dark:bg-ideal-500/10 text-ideal-700 dark:text-ideal-300"
-                    : "border-actual-500 bg-actual-50 dark:bg-actual-500/10 text-actual-700 dark:text-actual-300"
-                  : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400",
-              )}
-            >
-              <input
-                type="radio"
-                value={d}
-                {...register("domain")}
-                className="sr-only"
-              />
-              {d === "IDEAL" ? "Ideal" : "Actual"}
-            </label>
-          ))}
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <div>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Template domain">
+          {(["IDEAL", "ACTUAL"] as RecurringDomain[]).map((d) => {
+            const selected = domain === d;
+            return (
+              <label
+                key={d}
+                aria-disabled={isEditing || undefined}
+                className={cn(
+                  "flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium",
+                  isEditing ? "cursor-not-allowed" : "cursor-pointer",
+                  isEditing && !selected && "opacity-50",
+                  selected
+                    ? d === "IDEAL"
+                      ? "border-ideal-500 bg-ideal-50 dark:bg-ideal-500/10 text-ideal-700 dark:text-ideal-300"
+                      : "border-actual-500 bg-actual-50 dark:bg-actual-500/10 text-actual-700 dark:text-actual-300"
+                    : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400",
+                )}
+              >
+                <input
+                  type="radio"
+                  value={d}
+                  disabled={isEditing}
+                  {...register("domain")}
+                  className="sr-only"
+                />
+                {d === "IDEAL" ? "Ideal" : "Actual"}
+              </label>
+            );
+          })}
         </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Select label="Type" {...register("type")}>
-            <option value="OUTGOING">Outgoing</option>
-            <option value="INCOMING">Incoming</option>
-          </Select>
-          <Input
-            label="Day of month (1-31)"
-            inputMode="numeric"
-            required
-            hint="Clamped to month length (31 → Feb 28)."
-            error={errors.dayOfMonth?.message}
-            {...register("dayOfMonth")}
-          />
-        </div>
-
-        <Input
-          label="Amount"
-          inputMode="decimal"
-          required
-          error={errors.amount?.message}
-          {...register("amount")}
-        />
-
-        <Input
-          label="Description"
-          required
-          maxLength={255}
-          placeholder="e.g. House rent"
-          error={errors.description?.message}
-          {...register("description")}
-        />
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Select label="Category" {...register("categoryId")}>
-            <option value="">None</option>
-            {usableCategories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            label="Subcategory"
-            disabled={!categoryId}
-            {...register("subcategoryId")}
-          >
-            <option value="">None</option>
-            {usableSubcategories.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-
-        {domain === "ACTUAL" ? (
-          <Select label="Account (optional)" {...register("accountId")}>
-            <option value="">None</option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </Select>
+        {isEditing ? (
+          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+            Domain cannot be changed after creation.
+          </p>
         ) : null}
+      </div>
 
-        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2.5 text-sm">
-          <input
-            type="checkbox"
-            className="size-4 accent-slate-700"
-            {...register("isActive")}
-          />
-          <span className="text-slate-700 dark:text-slate-300">Active</span>
-        </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Select label="Type" {...register("type")}>
+          <option value="OUTGOING">Outgoing</option>
+          <option value="INCOMING">Incoming</option>
+        </Select>
+        <Input
+          label="Day of month (1-31)"
+          inputMode="numeric"
+          required
+          hint="Clamped to month length (31 → Feb 28)."
+          error={errors.dayOfMonth?.message}
+          {...register("dayOfMonth")}
+        />
+      </div>
 
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={isLoading}>
-            {template ? "Save" : "Create template"}
-          </Button>
-        </div>
-      </form>
-    </Modal>
+      <Input
+        label="Amount"
+        inputMode="decimal"
+        required
+        error={errors.amount?.message}
+        {...register("amount")}
+      />
+
+      <Input
+        label="Description"
+        required
+        maxLength={255}
+        placeholder="e.g. House rent"
+        error={errors.description?.message}
+        {...register("description")}
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Select label="Category" {...register("categoryId")}>
+          <option value="">None</option>
+          {usableCategories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </Select>
+        <Select
+          label="Subcategory"
+          disabled={!categoryId}
+          {...register("subcategoryId")}
+        >
+          <option value="">None</option>
+          {usableSubcategories.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      {domain === "ACTUAL" ? (
+        <Select label="Account (optional)" {...register("accountId")}>
+          <option value="">None</option>
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </Select>
+      ) : null}
+
+      <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2.5 text-sm">
+        <input
+          type="checkbox"
+          className="size-4 accent-slate-700"
+          {...register("isActive")}
+        />
+        <span className="text-slate-700 dark:text-slate-300">Active</span>
+      </label>
+
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" loading={isLoading}>
+          {template ? "Save" : "Create template"}
+        </Button>
+      </div>
+    </form>
   );
 }

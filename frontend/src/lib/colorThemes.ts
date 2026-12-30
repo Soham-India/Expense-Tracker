@@ -145,3 +145,11 @@ export const COLOR_THEMES: readonly ColorTheme[] = [
 ] as const;
 
 export type ColorThemeId = (typeof COLOR_THEMES)[number]["id"];
+
+export const DARK_ONLY_THEME_IDS: readonly string[] = COLOR_THEMES.filter(
+  (t) => t.modes.length === 1 && t.modes[0] === "dark",
+).map((t) => t.id);
+
+export function isDarkOnlyTheme(id: string | null | undefined): boolean {
+  return !!id && DARK_ONLY_THEME_IDS.includes(id);
+}
