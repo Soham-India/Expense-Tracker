@@ -9,7 +9,6 @@ import { DEFAULT_PAGE_SIZE, PaginationBar } from "@/components/ui/PaginationBar"
 import { SearchInput } from "@/components/ui/SearchInput";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useGetSettlementsQuery } from "@/features/splits/splitsApi";
-import { cn } from "@/lib/cn";
 import { downloadCsv } from "@/lib/csv";
 import { formatMoney } from "@/lib/money";
 
@@ -22,7 +21,6 @@ export function SettlementsTab({
   onShiftMonth: (delta: number) => void;
   onRecord: () => void;
 }) {
-  const [allMonths, setAllMonths] = useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
@@ -32,7 +30,7 @@ export function SettlementsTab({
     isError,
     error,
     refetch,
-  } = useGetSettlementsQuery({ month: allMonths ? undefined : month });
+  } = useGetSettlementsQuery({ month });
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -63,7 +61,7 @@ export function SettlementsTab({
 
   function exportCsv() {
     downloadCsv(
-      `splits-settlements-${allMonths ? "all" : month}.csv`,
+      `splits-settlements-${month}.csv`,
       ["Date", "From", "To", "Amount", "Note", "Linked Actual Transaction ID"],
       filtered.map((s) => [
         s.date,
@@ -86,14 +84,13 @@ export function SettlementsTab({
               setPage(1);
               onShiftMonth(-1);
             }}
-            disabled={allMonths}
             aria-label="Previous month"
-            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer"
           >
             ‹
           </button>
           <span className="min-w-36 text-center text-sm font-semibold text-slate-800 dark:text-slate-100">
-            {allMonths ? "All months" : format(parseISO(`${month}-01`), "MMMM yyyy")}
+            {format(parseISO(`${month}-01`), "MMMM yyyy")}
           </span>
           <button
             type="button"
@@ -101,30 +98,12 @@ export function SettlementsTab({
               setPage(1);
               onShiftMonth(1);
             }}
-            disabled={allMonths}
             aria-label="Next month"
-            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer"
           >
             ›
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setAllMonths((v) => !v);
-            setPage(1);
-          }}
-          aria-pressed={allMonths}
-          className={cn(
-            "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
-            allMonths
-              ? "border-splits-500 bg-splits-50 dark:bg-splits-500/10 text-splits-700 dark:text-splits-300"
-              : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50",
-          )}
-        >
-          All months
-        </button>
 
         <SearchInput
           value={search}
