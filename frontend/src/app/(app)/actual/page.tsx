@@ -59,7 +59,6 @@ const typeBadge: Record<ActualTransactionType, string> = {
 
 export default function ActualPage() {
   const [month, setMonth] = useState(currentMonthStr());
-  const [allMonths, setAllMonths] = useState(false);
   const [filter, setFilter] = useState<TypeFilter>("ALL");
   const [accountFilter, setAccountFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -91,7 +90,7 @@ export default function ActualPage() {
     error: txnsErr,
     refetch: refetchTxns,
   } = useGetActualTransactionsQuery({
-    month: allMonths ? undefined : month,
+    month,
     type: filter === "ALL" ? undefined : filter,
     accountId: accountFilter || undefined,
   });
@@ -145,7 +144,7 @@ export default function ActualPage() {
 
   function exportCsv() {
     downloadCsv(
-      `actual-transactions-${allMonths ? "all" : month}.csv`,
+      `actual-transactions-${month}.csv`,
       [
         "Date",
         "Type",
@@ -326,42 +325,23 @@ export default function ActualPage() {
             <button
               type="button"
               onClick={() => shiftMonth(-1)}
-              disabled={allMonths}
               aria-label="Previous month"
-              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer"
             >
               ‹
             </button>
             <span className="min-w-36 text-center text-sm font-semibold text-slate-800 dark:text-slate-100">
-              {allMonths ? "All months" : format(parseISO(`${month}-01`), "MMMM yyyy")}
+              {format(parseISO(`${month}-01`), "MMMM yyyy")}
             </span>
             <button
               type="button"
               onClick={() => shiftMonth(1)}
-              disabled={allMonths}
               aria-label="Next month"
-              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer"
             >
               ›
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setAllMonths((v) => !v);
-              setPage(1);
-            }}
-            aria-pressed={allMonths}
-            className={cn(
-              "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
-              allMonths
-                ? "border-actual-500 bg-actual-50 dark:bg-actual-500/10 text-actual-700 dark:text-actual-300"
-                : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50",
-            )}
-          >
-            All months
-          </button>
 
           <div className="flex gap-1.5">
             {typeChips.map((c) => (

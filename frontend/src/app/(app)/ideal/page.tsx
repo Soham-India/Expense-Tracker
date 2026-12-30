@@ -54,7 +54,6 @@ export default function IdealPage() {
   const dispatch = useAppDispatch();
   const [selected, setSelected] = useState<MonthString | null>(null);
   const [filter, setFilter] = useState<TypeFilter>("ALL");
-  const [allMonths, setAllMonths] = useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
@@ -94,10 +93,10 @@ export default function IdealPage() {
     refetch: refetchTxns,
   } = useGetIdealTransactionsQuery(
     {
-      month: allMonths ? undefined : selectedMonth!,
+      month: selectedMonth!,
       type: filter === "ALL" ? undefined : filter,
     },
-    { skip: !selectedMonth && !allMonths },
+    { skip: !selectedMonth },
   );
 
   const [deleteTxn, { isLoading: deletingTxn }] =
@@ -137,7 +136,7 @@ export default function IdealPage() {
 
   function exportCsv() {
     downloadCsv(
-      `ideal-entries-${allMonths ? "all" : (selectedMonth ?? "entries")}.csv`,
+      `ideal-entries-${selectedMonth ?? "entries"}.csv`,
       ["Date", "Type", "Amount", "Category", "Subcategory", "Description", "Notes"],
       sortedTransactions.map((t) => [
         t.date,
@@ -192,12 +191,11 @@ export default function IdealPage() {
               key={m.id}
               onClick={() => {
                 setSelected(m.month);
-                setAllMonths(false);
                 setPage(1);
               }}
               className={cn(
                 "shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors cursor-pointer",
-                m.month === selectedMonth && !allMonths
+                m.month === selectedMonth
                   ? "border-ideal-500 bg-ideal-50 dark:bg-ideal-500/10 text-ideal-700 dark:text-ideal-300"
                   : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50",
               )}
@@ -284,23 +282,6 @@ export default function IdealPage() {
                 </button>
               ))}
             </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setAllMonths((v) => !v);
-                setPage(1);
-              }}
-              aria-pressed={allMonths}
-              className={cn(
-                "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
-                allMonths
-                  ? "border-ideal-500 bg-ideal-50 dark:bg-ideal-500/10 text-ideal-700 dark:text-ideal-300"
-                  : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50",
-              )}
-            >
-              All months
-            </button>
 
             <SearchInput
               value={search}
