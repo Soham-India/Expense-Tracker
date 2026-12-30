@@ -78,10 +78,6 @@ export const { setCredentials, setUser, logout } = authSlice.actions;
 
 // --- selectors (take the auth slice) ---------------------------------------
 
-export function selectToken(state: AuthState): string | null {
-  return state.token;
-}
-
 export function selectUser(state: AuthState): UserResponse | null {
   return state.user;
 }

@@ -584,7 +584,10 @@ function EditStartingIncomingBody({
     try {
       await updateMonth({
         id: month.id,
-        body: { startingIncoming: money(values.startingIncoming).toNumber() },
+        body: {
+          startingIncoming: money(values.startingIncoming).toNumber(),
+          version: month.version,
+        },
       }).unwrap();
       toast.success("Starting incoming updated");
       onClose();

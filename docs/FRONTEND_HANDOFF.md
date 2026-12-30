@@ -1,8 +1,7 @@
 # Frontend Handoff — Expense Tracker
 
-**Audience:** the agent/developer building the Next.js frontend.
-**Status of backend:** complete, committed, verified (71 unit tests + live E2E on every endpoint family). Nothing on the backend needs to change for the frontend to start.
-**Last updated:** 2026-08-25 (backend commit `32c5a1b` + docs).
+**Audience:** developers and agents working across the Next.js frontend and Spring Boot API.
+**Status:** full-stack v1 shipped — Spring Boot 4.1 backend (`V1`–`V5` Flyway migrations) and Next.js 16 frontend are both implemented and verified (`./mvnw verify`, Vitest, and Playwright E2E).
 
 ---
 
@@ -38,7 +37,8 @@ A personal finance platform with **three deliberately independent systems**. The
   .\mvnw.cmd spring-boot:run
   ```
 - **CORS:** `/api/**` allows the origins in `CORS_ORIGINS` (default `http://localhost:3000`), methods GET/POST/PUT/PATCH/DELETE/OPTIONS, headers `*`, **no credentials** (auth is a header, not cookies). Run the frontend dev server on an allowed origin.
-- **Auth:** JWT Bearer. Send `Authorization: Bearer <token>` on every call except register/login. **No refresh token** — on 401 after expiry, redirect to login. `expiresInMs` comes with each login/register response.
+- **Auth:** JWT Bearer. Send `Authorization: Bearer <token>` on every call except register/login/Google/password-reset/health. **No refresh token** — on 401 after expiry (or revocation via password reset / unverified-email Google link), redirect to login. `expiresInMs` comes with each login/register response.
+- **Concurrency & Idempotency:** Mutable resources carry a `version` integer (`Long`); `PUT` requests pass optional `version` (when supplied and stale, the API returns **409 Conflict** with `"Record was modified by another request. Reload and try again."`). `POST` create requests support an `Idempotency-Key` header — exact retries replay the stored response (`Idempotency-Replayed: true`), while reusing a key with a different body/method/path returns **409**.
 - **Error envelope (every failure):**
   ```json
   { "status": 409, "message": "An account with this email already exists",
@@ -57,13 +57,17 @@ A personal finance platform with **three deliberately independent systems**. The
 
 ## 3. API Contract (exhaustive)
 
-### 3.1 Auth
+### 3.1 Auth & Account Lifecycle
 
 | Method & path | Body → Response |
 |---|---|
 | `POST /api/auth/register` | `{email, password (8–72 chars), displayName (2–120)}` → **201** `AuthResponse` |
 | `POST /api/auth/login` | `{email, password}` → **200** `AuthResponse` |
+| `POST /api/auth/google` | `{credential}` (Google ID token) → **200** `GoogleAuthResponse` (`AuthResponse` + `passwordRemoved`) |
+| `POST /api/auth/forgot-password` | `{email}` → **200** `{message}` |
+| `POST /api/auth/reset-password` | `{token, newPassword}` → **200** `{message}` (revokes prior JWTs via `token_version`) |
 | `GET /api/auth/me` | → **200** `UserResponse` |
+| `DELETE /api/auth/me` | → **204** permanently deletes user & all financial records in dependency order |
 
 ```ts
 AuthResponse  = { token: string, tokenType: "Bearer", expiresInMs: number,
@@ -392,22 +396,32 @@ PrepareRecurringResponse = { month, templates: { templateId, domain, type, descr
 ```
 **Confirm state machine:** `200` creates the real entry via the domain services (all scope/month validations re-run) and stamps `lastConfirmedMonth` · **409** if already confirmed for that month · **404** if IDEAL and the month isn't started · **400** if template is paused. UI flow: list templates → `prepare` for target month → show preview (respect `blockReason`, disable confirm) → explicit Confirm button → success feedback.
 
-## 4. Locked Frontend Stack & Suggested Structure
+### 3.10 Data Export & Health Probes
 
-**Stack (decided in the project PRD — do not substitute):** Next.js (App Router) · React · TypeScript · Tailwind CSS · Redux Toolkit + RTK Query · React Hook Form · Zod · Recharts · date-fns · Framer Motion.
+| Method & path | Response |
+|---|---|
+| `GET /api/export/csv` | **200** `text/csv` attachment (`expense-tracker-export.csv`, UTF-8 BOM, RFC-4180 formula-safe) |
+| `GET /api/health`, `GET /api/health/live` | **200** `{status: "UP", probe: "liveness"}` (no DB query) |
+| `GET /api/health/ready` | **200** `{probe: "readiness", status: "UP", database: "UP", latencyMs}` or **503** `DOWN` on DB outage |
 
-**Suggested routes** (maps to PRD §12 navigation):
+## 4. Frontend Stack & Implemented Routes
+
+**Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Redux Toolkit + RTK Query · React Hook Form · Zod · Recharts · date-fns · Framer Motion · Decimal.js.
+
+**Implemented routes:**
 
 ```
 /                    → Dashboard (snapshot + Quick Add + recents + hints)
 /ideal               → month picker, budget summary, txn list, month setup dialog
 /actual              → accounts bar, txn list, filters (month/type/account)
 /splits              → tabs: Expenses | Balances | Groups | Settlements
+/reports             → overview + deep links to /reports/[domain]
 /reports/[domain]    → weekly/monthly toggle + period picker + charts + insights
+/compare             → Ideal-vs-Actual neutral comparison
 /people              → people & groups management
-/settings            → categories/subcategories, recurring templates
-+ QuickAdd           → global modal: "Ideal | Actual | Split" choice (PRD §13),
-                       prefilled from dashboard recents
+/settings            → theme picker, categories/subcategories, recurring templates, CSV export & account deletion
+/login, /register, /forgot-password, /reset-password → auth flows (email/password + Google Identity Services)
++ QuickAdd           → global modal: "Ideal | Actual | Split" choice
 ```
 
 Mobile nav (PRD): `Home | Ideal | + | Actual | Splits`, with Reports/People/Settings behind a secondary menu.
@@ -438,4 +452,4 @@ Mobile nav (PRD): `Home | Ideal | + | Actual | Splits`, with Reports/People/Sett
 8. Recurring: create template (day 31) → `prepare` for February shows `targetDate` 2026-02-28 → confirm → entry exists → confirm again → 409 toast.
 9. Reload after token expiry → 401 → redirected to login.
 
-**Repo conventions:** short imperative commit messages (`git log --oneline` for examples); never commit secrets (`.env*` and `application-local.properties` are already git-ignored); frontend lives in the empty `frontend/` folder at the repo root.
+**Repo conventions:** short imperative commit messages (`git log --oneline` for examples); never commit secrets (`.env*` and `application-local.properties` are already git-ignored); the Next.js frontend lives in `frontend/` and exports are available under `/settings` (`AccountDataSection`).
