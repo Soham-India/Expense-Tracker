@@ -25,6 +25,7 @@ import {
 import { getApiError } from "@/lib/apiError";
 import { currentMonthStr } from "@/lib/dates";
 import { formatMoney, money } from "@/lib/money";
+import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
 import { amountSchema, blankToUndefined } from "@/lib/validation";
 import { cn } from "@/lib/cn";
 import type { RecurringDomain, RecurringEntryResponse } from "@/types/api";
@@ -85,6 +86,7 @@ export function RecurringManager() {
           description: t.description,
           dayOfMonth: t.dayOfMonth,
           isActive: !t.isActive,
+          version: t.version,
         },
       }).unwrap();
       toast.success(t.isActive ? "Template paused" : "Template resumed");
@@ -331,6 +333,7 @@ function TemplateFormBody({
   const [createRecurring, { isLoading: creating }] = useCreateRecurringMutation();
   const [updateRecurring, { isLoading: updating }] = useUpdateRecurringMutation();
   const isLoading = creating || updating;
+  const { keyFor, resetKey } = useIdempotencyKey();
 
   const { data: categories = [] } = useGetCategoriesQuery();
   const { data: accountsData } = useGetAccountsQuery();
@@ -387,13 +390,18 @@ function TemplateFormBody({
       description: values.description.trim(),
       dayOfMonth: Number(values.dayOfMonth),
       isActive: values.isActive,
+      version: template?.version,
     };
     try {
       if (template) {
         await updateRecurring({ id: template.id, body }).unwrap();
         toast.success("Template updated");
       } else {
-        await createRecurring(body).unwrap();
+        await createRecurring({
+          data: body,
+          idempotencyKey: keyFor(body),
+        }).unwrap();
+        resetKey();
         toast.success("Template created");
       }
       onClose();

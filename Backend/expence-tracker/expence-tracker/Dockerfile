@@ -7,9 +7,9 @@ COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
 RUN chmod +x mvnw && ./mvnw dependency:go-offline -B
 
-# Copy source and build
+# Copy source and build (runs unit tests — fails image build on test regressions)
 COPY src/ src/
-RUN ./mvnw clean package -DskipTests -B
+RUN ./mvnw clean package -B
 
 # ---- Stage 2: Run ----
 FROM eclipse-temurin:21-jre
@@ -18,7 +18,7 @@ WORKDIR /app
 # Non-root user for security
 RUN groupadd -r appuser && useradd -r -g appuser appuser
 
-COPY --from=build /app/target/expence-tracker-0.0.1-SNAPSHOT.jar app.jar
+COPY --from=build /app/target/expense-tracker-0.0.1-SNAPSHOT.jar app.jar
 
 # Render sets PORT env var; Spring Boot reads SERVER_PORT
 ENV SERVER_PORT=8080

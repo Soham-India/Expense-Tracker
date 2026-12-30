@@ -16,6 +16,7 @@ import { useGetCategoriesQuery } from "@/features/categories/categoriesApi";
 import { getApiError } from "@/lib/apiError";
 import { todayStr } from "@/lib/dates";
 import { money } from "@/lib/money";
+import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
 import { amountSchema, blankToUndefined, dateSchema } from "@/lib/validation";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { closeQuickAdd } from "@/store/slices/uiSlice";
@@ -87,6 +88,7 @@ export function ActualTransactionForm({
   const [updateTxn, { isLoading: updating }] =
     useUpdateActualTransactionMutation();
   const isLoading = adding || updating;
+  const { keyFor, resetKey } = useIdempotencyKey();
 
   const accounts = (accountsData?.accounts ?? []).filter((a) => !a.archived);
 
@@ -157,13 +159,15 @@ export function ActualTransactionForm({
       description: blankToUndefined(values.description),
       date: values.date,
       notes: blankToUndefined(values.notes),
+      version: transaction?.version,
     };
     try {
       if (transaction) {
         await updateTxn({ id: transaction.id, body }).unwrap();
         toast.success("Transaction updated");
       } else {
-        await addTxn(body).unwrap();
+        await addTxn({ data: body, idempotencyKey: keyFor(body) }).unwrap();
+        resetKey();
         toast.success(
           values.type === "TRANSFER"
             ? "Transfer recorded"

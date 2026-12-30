@@ -1,4 +1,4 @@
-import { apiSlice } from "@/store/api/apiSlice";
+import { apiSlice, idempotentPost, type IdempotentArg } from "@/store/api/apiSlice";
 import type {
   CreateRecurringRequest,
   PrepareRecurringResponse,
@@ -26,8 +26,8 @@ export const recurringApi = apiSlice.injectEndpoints({
       },
       providesTags: ["Recurring"],
     }),
-    createRecurring: build.mutation<RecurringEntryResponse, CreateRecurringRequest>({
-      query: (body) => ({ url: "recurring", method: "POST", body }),
+    createRecurring: build.mutation<RecurringEntryResponse, IdempotentArg<CreateRecurringRequest>>({
+      query: (arg) => idempotentPost("recurring", arg),
       invalidatesTags: ["Recurring"],
     }),
     updateRecurring: build.mutation<

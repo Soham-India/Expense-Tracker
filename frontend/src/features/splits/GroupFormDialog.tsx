@@ -12,6 +12,7 @@ import {
   useUpdateGroupMutation,
 } from "@/features/splits/splitsApi";
 import { getApiError } from "@/lib/apiError";
+import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
 import type { GroupResponse } from "@/types/api";
 
 const schema = z.object({
@@ -52,6 +53,7 @@ function GroupFormBody({
   const [createGroup, { isLoading: creating }] = useCreateGroupMutation();
   const [updateGroup, { isLoading: updating }] = useUpdateGroupMutation();
   const isLoading = creating || updating;
+  const { keyFor, resetKey } = useIdempotencyKey();
 
   const {
     register,
@@ -78,14 +80,17 @@ function GroupFormBody({
             name: values.name,
             description: values.description || null,
             status: values.archived ? "ARCHIVED" : "ACTIVE",
+            version: group.version,
           },
         }).unwrap();
         toast.success("Group updated");
       } else {
-        await createGroup({
+        const data = {
           name: values.name,
           description: values.description || undefined,
-        }).unwrap();
+        };
+        await createGroup({ data, idempotencyKey: keyFor(data) }).unwrap();
+        resetKey();
         toast.success("Group created - add members on its card");
       }
       onClose();

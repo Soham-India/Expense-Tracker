@@ -1,4 +1,4 @@
-import { apiSlice } from "@/store/api/apiSlice";
+import { apiSlice, idempotentPost, type IdempotentArg } from "@/store/api/apiSlice";
 import type {
   AccountResponse,
   AccountsResponse,
@@ -23,12 +23,8 @@ export const actualApi = apiSlice.injectEndpoints({
         `actual/accounts${includeArchived ? "?includeArchived=true" : ""}`,
       providesTags: ["Accounts"],
     }),
-    getAccount: build.query<AccountResponse, string>({
-      query: (id) => `actual/accounts/${id}`,
-      providesTags: (_r, _e, id) => [{ type: "Accounts", id }],
-    }),
-    createAccount: build.mutation<AccountResponse, CreateAccountRequest>({
-      query: (body) => ({ url: "actual/accounts", method: "POST", body }),
+    createAccount: build.mutation<AccountResponse, IdempotentArg<CreateAccountRequest>>({
+      query: (arg) => idempotentPost("actual/accounts", arg),
       invalidatesTags: ["Accounts", "Reports"],
     }),
     updateAccount: build.mutation<
@@ -62,9 +58,9 @@ export const actualApi = apiSlice.injectEndpoints({
     }),
     addActualTransaction: build.mutation<
       ActualTransactionResponse,
-      ActualTransactionRequest
+      IdempotentArg<ActualTransactionRequest>
     >({
-      query: (body) => ({ url: "actual/transactions", method: "POST", body }),
+      query: (arg) => idempotentPost("actual/transactions", arg),
       invalidatesTags: [
         "Dashboard",
         "ActualTransactions",
@@ -105,7 +101,6 @@ export const actualApi = apiSlice.injectEndpoints({
 
 export const {
   useGetAccountsQuery,
-  useGetAccountQuery,
   useCreateAccountMutation,
   useUpdateAccountMutation,
   useDeleteAccountMutation,

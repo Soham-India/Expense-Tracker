@@ -24,6 +24,27 @@ const rawBaseQuery = fetchBaseQuery({
   },
 });
 
+export type IdempotentArg<T> = T | { data: T; idempotencyKey?: string };
+
+export function idempotentPost<T>(url: string, arg: IdempotentArg<T>): FetchArgs {
+  if (
+    arg !== null &&
+    typeof arg === "object" &&
+    "data" in arg &&
+    "idempotencyKey" in arg
+  ) {
+    return {
+      url,
+      method: "POST",
+      body: arg.data,
+      headers: arg.idempotencyKey
+        ? { "Idempotency-Key": arg.idempotencyKey }
+        : undefined,
+    };
+  }
+  return { url, method: "POST", body: arg };
+}
+
 /**
  * Single global 401 handler (handoff §2/§5): clear credentials and bounce
  * to /login. Login/register failures are excluded so bad credentials do not

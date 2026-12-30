@@ -13,6 +13,7 @@ import {
 } from "@/features/actual/actualApi";
 import { getApiError } from "@/lib/apiError";
 import { money } from "@/lib/money";
+import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
 import type { AccountResponse, AccountType } from "@/types/api";
 
 const accountTypes: AccountType[] = ["BANK", "CASH", "UPI", "CARD", "OTHER"];
@@ -59,6 +60,7 @@ function AccountFormBody({
   const [createAccount, { isLoading: creating }] = useCreateAccountMutation();
   const [updateAccount, { isLoading: updating }] = useUpdateAccountMutation();
   const isLoading = creating || updating;
+  const { keyFor, resetKey } = useIdempotencyKey();
 
   const {
     register,
@@ -91,18 +93,24 @@ function AccountFormBody({
             accountType: values.accountType,
             startingBalance,
             archived: values.archived,
+            version: account.version,
           },
         }).unwrap();
         toast.success("Account updated");
       } else {
-        await createAccount({
+        const data = {
           name: values.name,
           accountType: values.accountType,
           startingBalance:
             values.startingBalance !== ""
               ? money(values.startingBalance).toNumber()
               : undefined,
+        };
+        await createAccount({
+          data,
+          idempotencyKey: keyFor(data),
         }).unwrap();
+        resetKey();
         toast.success("Account created");
       }
       onClose();

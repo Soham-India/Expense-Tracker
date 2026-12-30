@@ -15,6 +15,7 @@ import {
 import { getApiError } from "@/lib/apiError";
 import { todayStr } from "@/lib/dates";
 import { money } from "@/lib/money";
+import { useIdempotencyKey } from "@/lib/useIdempotencyKey";
 import { amountSchema, blankToUndefined, dateSchema } from "@/lib/validation";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { closeQuickAdd, openStartMonth } from "@/store/slices/uiSlice";
@@ -68,6 +69,7 @@ export function IdealEntryForm({
   const [updateEntry, { isLoading: updating }] =
     useUpdateIdealTransactionMutation();
   const isLoading = adding || updating;
+  const { keyFor, resetKey } = useIdempotencyKey();
 
   const {
     register,
@@ -133,13 +135,15 @@ export function IdealEntryForm({
       description: blankToUndefined(values.description),
       date: values.date,
       notes: blankToUndefined(values.notes),
+      version: transaction?.version,
     };
     try {
       if (transaction) {
         await updateEntry({ id: transaction.id, body }).unwrap();
         toast.success("Ideal entry updated");
       } else {
-        await addEntry(body).unwrap();
+        await addEntry({ data: body, idempotencyKey: keyFor(body) }).unwrap();
+        resetKey();
         toast.success(
           values.type === "INCOMING"
             ? "Ideal incoming added"

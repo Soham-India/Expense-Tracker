@@ -12,7 +12,7 @@ services:
     plan: free
     rootDir: Backend/expence-tracker/expence-tracker
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /api/health
+    healthCheckPath: /api/health/live
     envVars:
       - key: DB_URL
         sync: false          # Set manually in Render dashboard

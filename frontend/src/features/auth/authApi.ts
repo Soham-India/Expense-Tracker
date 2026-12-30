@@ -35,6 +35,9 @@ export const authApi = apiSlice.injectEndpoints({
       query: () => "auth/me",
       providesTags: ["User"],
     }),
+    deleteUserAccount: build.mutation<void, void>({
+      query: () => ({ url: "auth/me", method: "DELETE" }),
+    }),
   }),
 });
 
@@ -45,4 +48,5 @@ export const {
   useForgotPasswordMutation,
   useResetPasswordMutation,
   useMeQuery,
+  useDeleteUserAccountMutation,
 } = authApi;

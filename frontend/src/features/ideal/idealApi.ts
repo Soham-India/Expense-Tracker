@@ -1,4 +1,4 @@
-import { apiSlice } from "@/store/api/apiSlice";
+import { apiSlice, idempotentPost, type IdempotentArg } from "@/store/api/apiSlice";
 import type {
   IdealMonthResponse,
   IdealSummaryResponse,
@@ -21,8 +21,11 @@ export const idealApi = apiSlice.injectEndpoints({
       query: () => "ideal/months",
       providesTags: ["IdealMonth"],
     }),
-    startIdealMonth: build.mutation<IdealMonthResponse, StartIdealMonthRequest>({
-      query: (body) => ({ url: "ideal/months", method: "POST", body }),
+    startIdealMonth: build.mutation<
+      IdealMonthResponse,
+      IdempotentArg<StartIdealMonthRequest>
+    >({
+      query: (arg) => idempotentPost("ideal/months", arg),
       invalidatesTags: [
         "Dashboard",
         "IdealMonth",
@@ -67,9 +70,9 @@ export const idealApi = apiSlice.injectEndpoints({
     }),
     addIdealTransaction: build.mutation<
       IdealTransactionResponse,
-      IdealTransactionRequest
+      IdempotentArg<IdealTransactionRequest>
     >({
-      query: (body) => ({ url: "ideal/transactions", method: "POST", body }),
+      query: (arg) => idempotentPost("ideal/transactions", arg),
       invalidatesTags: [
         "Dashboard",
         "IdealSummary",

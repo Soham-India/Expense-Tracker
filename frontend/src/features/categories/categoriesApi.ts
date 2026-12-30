@@ -1,4 +1,4 @@
-import { apiSlice } from "@/store/api/apiSlice";
+import { apiSlice, idempotentPost, type IdempotentArg } from "@/store/api/apiSlice";
 import type {
   CategoryResponse,
   CreateCategoryRequest,
@@ -14,8 +14,8 @@ export const categoriesApi = apiSlice.injectEndpoints({
       query: () => "categories",
       providesTags: ["Categories"],
     }),
-    createCategory: build.mutation<CategoryResponse, CreateCategoryRequest>({
-      query: (body) => ({ url: "categories", method: "POST", body }),
+    createCategory: build.mutation<CategoryResponse, IdempotentArg<CreateCategoryRequest>>({
+      query: (arg) => idempotentPost("categories", arg),
       invalidatesTags: ["Categories"],
     }),
     updateCategory: build.mutation<

@@ -3,7 +3,7 @@
 Post-v1 upgrade backlog for the Expense Tracker, prioritized for the project's two goals: **portfolio showcase** and **daily personal tool**.
 
 - **Status legend:** `proposed` → not started · `planned` → next up · `done` → shipped
-- **Current state:** backend v1 complete and verified (schema, auth, categories, Ideal, Actual, Splits, 6 report engines, dashboard, comparison, recurring — see `README.md`); frontend in progress.
+- **Current state:** full-stack v1 shipped — Spring Boot 4.1 backend (schema `V1`–`V5`, JWT + Google OAuth + password reset, categories, Ideal, Actual, Splits, 6 report engines, dashboard, comparison, recurring, health probes, CSV export, account deletion) and Next.js 16 frontend are both implemented and verified (`./mvnw verify`, Vitest, Playwright). See `README.md`.
 - **Effort:** S ≈ hours · M ≈ a few days · L ≈ a week+.
 
 ---
@@ -70,14 +70,15 @@ All AI output is **analysis only** — see guardrails below.
 | Command palette + keyboard shortcuts | Ctrl+K quick add / jump-to; keyboard-first entry flows. | High (daily joy + portfolio polish) | M | proposed |
 | PWA | Installable app, offline-tolerant entry queue on mobile. | High (personal tool) | M | proposed |
 | Telegram / WhatsApp bot entry | "spent 200 lunch" from a chat app → draft entry. | Medium | M | proposed |
-| CSV / PDF export | Export any list or report; safety net for a finance tool (§40). | Medium | S | proposed |
+| CSV export (full account archive) | Export all user-scoped categories, accounts, Ideal entries, Actual transactions, splits, settlements, and recurring templates as formula-safe RFC-4180 CSV (`GET /api/export/csv`). | Medium | S | done |
+| PDF / per-view list & report export | Export individual filtered lists or monthly report PDFs in addition to the full CSV archive. | Medium | S | proposed |
 
 ## 7. Engineering & Platform
 
 | Item | Description | Impact | Effort | Status |
 |---|---|---|---|---|
-| GitHub Actions CI | Build + `mvnw test` on every push; badge in README. | High signal, tiny cost | S | proposed |
-| Docker + deployment | Vercel (frontend) + Render (backend) + Neon (PostgreSQL) per PRD §37; HTTPS, env-based secrets, Flyway on deploy. | High — the linkable demo | M | proposed |
+| GitHub Actions CI | Maven `verify` (unit + Testcontainers PG integration + Docker build), frontend `typecheck`/`lint`/`Vitest`/`build`, and Playwright E2E on every push/PR to `main`. | High signal, tiny cost | S | done |
+| Docker + deployment | Multi-stage Dockerfile (`./mvnw clean package -B`), `render.yaml` Blueprint (Render Docker + Neon PostgreSQL) + Vercel frontend with env-based secrets and Flyway on deploy. | High — the linkable demo | M | done |
 | Seeded demo account | Read-mostly demo data so reviewers can explore instantly. | High (portfolio) | S | proposed |
 | Refresh tokens + 2FA | Token rotation, TOTP second factor. | Medium | M | proposed |
 | Rate limiting + audit log | Per-IP/user rate limits; audit trail for sensitive actions. | Medium | M | proposed |
@@ -87,9 +88,9 @@ All AI output is **analysis only** — see guardrails below.
 
 ## Priority Order (portfolio + personal tool)
 
-1. **GitHub Actions CI + Docker deploy + demo account** — portfolio multiplier, smallest effort.
+1. **Seeded public demo & polish** — instant reviewer exploration.
 2. **Command palette + PWA** — daily-driver quality.
-3. **CSV import/export** — personal-tool safety net, real feature.
+3. **CSV / statement import** — personal-tool safety net, real feature.
 4. **Category envelopes** — deepens the product's core idea.
 5. **Debt simplification + shareable settlement links** — completes the Splits story.
 6. **AI insights: monthly narratives + NL queries** — the demo moment; anomaly detection after.
